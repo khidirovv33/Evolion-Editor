@@ -1,0 +1,70 @@
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+*.swp
+
+# Flutter / Dart
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+coverage/
+*.g.dart.tmp
+
+# Android
+.gradle/
+local.properties
+*.jks
+*.keystore
+key.properties
+**/android/app/debug
+**/android/app/profile
+**/android/app/release
+.cxx/
+.externalNativeBuild/
+captures/
+
+# iOS / macOS
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/ephemeral/
+**/ios/Runner/GeneratedPluginRegistrant.*
+xcuserdata/
+DerivedData/
+*.xcworkspace/xcuserdata/
+
+# C++ / CMake
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+out/
+*.o
+*.obj
+*.a
+*.so
+*.dll
+*.dylib
+
+# Go
+/backend/bin/
+*.test
+*.out
+
+# Secrets / env
+.env
+.env.*
+!.env.example
+*.pem
+
+# Media cache / test renders
+/test_media/large/
+*.render.mp4
