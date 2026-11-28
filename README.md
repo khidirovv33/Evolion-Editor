@@ -13,6 +13,7 @@ AI собирает **редактируемый** проект через ва�
 | Документ | Описание |
 |---|---|
 | [docs/roadmap/ROADMAP.md](docs/roadmap/ROADMAP.md) | Дорожная карта: 12 шагов, первый спринт, статус |
+| [docs/product/PRD.md](docs/product/PRD.md) | PRD: продукт, аудитория, сценарии, требования и объём MVP |
 | [docs/product/TZ.md](docs/product/TZ.md) | Техническое задание v1.0 (рабочее название — Vexa Studio) |
 | [docs/design/BRAND.md](docs/design/BRAND.md) | Бренд, палитра и UI-принципы |
 | [docs/architecture/adr/](docs/architecture/adr/) | Архитектурные решения (ADR) |
