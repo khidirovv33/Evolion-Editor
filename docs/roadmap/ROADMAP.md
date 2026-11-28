@@ -15,10 +15,10 @@
 
 | № | Шаг | Результат | Статус |
 |---|---|---|---|
-| 01 | Product Definition | PRD и список требований | ⏳ в работе |
-| 02 | UX/UI Design | карта экранов, user flows, дизайн-система, прототип | — |
-| 03 | Technical Architecture | архитектурные документы и диаграммы | — |
-| 04 | Technical Spikes / PoC | технический прототип и отчёт о рисках | — |
+| 01 | Product Definition | PRD и список требований | ✅ [PRD](../product/PRD.md), [паритет с Alight Motion](../product/ALIGHT_PARITY.md) |
+| 02 | UX/UI Design | карта экранов, user flows, дизайн-система, прототип | 🔶 экраны, сценарии и UX-прототип готовы; осталась формальная дизайн-система |
+| 03 | Technical Architecture | архитектурные документы и диаграммы | 🔶 модель проекта и ADR-0002/0003 готовы; остальное — после прототипов шага 04 |
+| 04 | Technical Spikes / PoC | технический прототип и отчёт о рисках | ⏭ следующий: [план экспериментов](../architecture/TECH_SPIKES.md) |
 | 05 | Project Foundation | запускающийся каркас приложения | — |
 | 06 | Core Editing Engine | базовый рабочий редактор | — |
 | 07 | Motion Design Engine | система Motion Design | — |
@@ -35,8 +35,8 @@
 | 1 | Подготовить PRD | цели, аудитория, сценарии, функции и MVP согласованы | ✅ [PRD.md](../product/PRD.md) |
 | 2 | Карта экранов и user flows | определены все основные экраны и переходы | ✅ [SCREENS.md](../design/SCREENS.md), [USER_FLOWS.md](../design/USER_FLOWS.md) |
 | 3 | UX-прототип главного редактора | проверены Preview, Timeline, панель инструментов, слои | ✅ прототип: [prototypes/ux_editor](../../prototypes/ux_editor/) |
-| 4 | Модель проекта и Timeline | схема объектов, клипов, дорожек, времени и сериализации | 📝 черновик: [PROJECT_MODEL.md](../architecture/PROJECT_MODEL.md), [схема](../../shared/project-format/) |
-| 5 | Список технических экспериментов | проверяемые PoC: декодирование, композиция, keyframes, экспорт | — |
+| 4 | Модель проекта и Timeline | схема объектов, клипов, дорожек, времени и сериализации | ✅ [PROJECT_MODEL.md](../architecture/PROJECT_MODEL.md), [схема](../../shared/project-format/) |
+| 5 | Список технических экспериментов | проверяемые PoC: декодирование, композиция, keyframes, экспорт | 📝 черновик: [TECH_SPIKES.md](../architecture/TECH_SPIKES.md) |
 
 ## Принятые решения (2026-11-29)
 

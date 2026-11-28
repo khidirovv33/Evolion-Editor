@@ -22,6 +22,7 @@ AI собирает **редактируемый** проект через ва�
 | [docs/design/USER_FLOWS.md](docs/design/USER_FLOWS.md) | Пользовательские сценарии S1–S6 |
 | [docs/architecture/PROJECT_MODEL.md](docs/architecture/PROJECT_MODEL.md) | Модель проекта и Timeline: сущности, время, вычисление кадра, хранение, операции |
 | [shared/project-format/](shared/project-format/) | JSON Schema формата проекта, валидатор, пример |
+| [docs/architecture/TECH_SPIKES.md](docs/architecture/TECH_SPIKES.md) | План технических экспериментов (PoC) с критериями |
 | [docs/architecture/adr/](docs/architecture/adr/) | Архитектурные решения (ADR) |
 
 ## Архитектура (предварительно)
