@@ -68,3 +68,6 @@ out/
 # Media cache / test renders
 /test_media/large/
 *.render.mp4
+
+# Node
+node_modules/

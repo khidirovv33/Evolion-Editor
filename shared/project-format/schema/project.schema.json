@@ -1,0 +1,501 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://evolion.app/schema/project/v1.json",
+  "title": "Evolion Editor project, schema v1",
+  "description": "See docs/architecture/PROJECT_MODEL.md. Time values are integer ticks (1/705600000 s).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "schemaVersion", "id", "meta", "settings", "assets", "compositions", "mainCompositionId"],
+  "properties": {
+    "format": { "const": "evolion.project" },
+    "schemaVersion": { "const": 1 },
+    "id": { "$ref": "#/$defs/ulid" },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "createdAt", "modifiedAt", "appVersion"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "modifiedAt": { "type": "string", "format": "date-time" },
+        "appVersion": { "type": "string" }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["colorSpace", "audioSampleRate", "previewQuality"],
+      "properties": {
+        "colorSpace": { "enum": ["srgb"] },
+        "audioSampleRate": { "enum": [44100, 48000, 96000] },
+        "previewQuality": { "enum": ["auto", "full", "half", "quarter"] }
+      }
+    },
+    "assets": { "type": "array", "items": { "$ref": "#/$defs/asset" } },
+    "compositions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/composition" } },
+    "mainCompositionId": { "$ref": "#/$defs/ulid" }
+  },
+
+  "$defs": {
+    "ulid": { "type": "string", "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$" },
+    "ticks": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+    "rational": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["num", "den"],
+      "properties": {
+        "num": { "type": "integer", "minimum": 1 },
+        "den": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "vec2": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+    "color": {
+      "description": "sRGB, straight alpha, components 0..1",
+      "type": "array",
+      "items": { "type": "number", "minimum": 0, "maximum": 1 },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "ease": {
+      "description": "Cubic Bezier [x1, y1, x2, y2]; x in 0..1, y may overshoot",
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "minimum": 0, "maximum": 1 },
+        { "type": "number" },
+        { "type": "number", "minimum": 0, "maximum": 1 },
+        { "type": "number" }
+      ],
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "pathValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["closed", "vertices"],
+      "properties": {
+        "closed": { "type": "boolean" },
+        "vertices": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["p"],
+            "properties": {
+              "p": { "$ref": "#/$defs/vec2" },
+              "in": { "$ref": "#/$defs/vec2" },
+              "out": { "$ref": "#/$defs/vec2" }
+            }
+          }
+        }
+      }
+    },
+
+    "keyCommon": {
+      "type": "object",
+      "required": ["id", "t", "v"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ulid" },
+        "t": { "$ref": "#/$defs/ticks" },
+        "interp": { "enum": ["hold", "linear", "bezier"], "default": "linear" },
+        "ease": { "$ref": "#/$defs/ease" },
+        "preset": { "type": "string" },
+        "spatial": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "in": { "$ref": "#/$defs/vec2" }, "out": { "$ref": "#/$defs/vec2" } }
+        }
+      },
+      "if": { "properties": { "interp": { "const": "bezier" } }, "required": ["interp"] },
+      "then": { "required": ["ease"] }
+    },
+
+    "animScalar": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["value"], "properties": { "value": { "type": "number" } } },
+        { "type": "object", "additionalProperties": false, "required": ["keys"], "properties": { "keys": { "type": "array", "minItems": 1, "items": {
+          "allOf": [{ "$ref": "#/$defs/keyCommon" }],
+          "properties": { "id": true, "t": true, "interp": true, "ease": true, "preset": true, "v": { "type": "number" } },
+          "additionalProperties": false
+        } } } }
+      ]
+    },
+    "animVec2": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["value"], "properties": { "value": { "$ref": "#/$defs/vec2" } } },
+        { "type": "object", "additionalProperties": false, "required": ["keys"], "properties": { "keys": { "type": "array", "minItems": 1, "items": {
+          "allOf": [{ "$ref": "#/$defs/keyCommon" }],
+          "properties": { "id": true, "t": true, "interp": true, "ease": true, "preset": true, "spatial": true, "v": { "$ref": "#/$defs/vec2" } },
+          "additionalProperties": false
+        } } } }
+      ]
+    },
+    "animColor": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["value"], "properties": { "value": { "$ref": "#/$defs/color" } } },
+        { "type": "object", "additionalProperties": false, "required": ["keys"], "properties": { "keys": { "type": "array", "minItems": 1, "items": {
+          "allOf": [{ "$ref": "#/$defs/keyCommon" }],
+          "properties": { "id": true, "t": true, "interp": true, "ease": true, "preset": true, "v": { "$ref": "#/$defs/color" } },
+          "additionalProperties": false
+        } } } }
+      ]
+    },
+    "animPath": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["value"], "properties": { "value": { "$ref": "#/$defs/pathValue" } } },
+        { "type": "object", "additionalProperties": false, "required": ["keys"], "properties": { "keys": { "type": "array", "minItems": 1, "items": {
+          "allOf": [{ "$ref": "#/$defs/keyCommon" }],
+          "properties": { "id": true, "t": true, "interp": true, "ease": true, "preset": true, "v": { "$ref": "#/$defs/pathValue" } },
+          "additionalProperties": false
+        } } } }
+      ]
+    },
+    "animString": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["value"], "properties": { "value": { "type": "string" } } },
+        { "type": "object", "additionalProperties": false, "required": ["keys"], "properties": { "keys": { "type": "array", "minItems": 1, "items": {
+          "allOf": [{ "$ref": "#/$defs/keyCommon" }],
+          "properties": { "id": true, "t": true, "interp": { "const": "hold" }, "v": { "type": "string" } },
+          "additionalProperties": false
+        } } } }
+      ]
+    },
+
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "name", "uri", "fingerprint"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ulid" },
+        "kind": { "enum": ["video", "image", "audio", "font", "lut"] },
+        "name": { "type": "string" },
+        "uri": { "type": "string", "pattern": "^(package:assets/|media:|file:)" },
+        "fingerprint": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["size", "modifiedAt", "hash"],
+          "properties": {
+            "size": { "type": "integer", "minimum": 0 },
+            "modifiedAt": { "type": "string", "format": "date-time" },
+            "hash": { "type": "string", "pattern": "^xxh64:[0-9a-f]{16}$" }
+          }
+        },
+        "media": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "duration": { "$ref": "#/$defs/ticks" },
+            "width": { "type": "integer", "minimum": 1 },
+            "height": { "type": "integer", "minimum": 1 },
+            "rotation": { "enum": [0, 90, 180, 270] },
+            "frameRate": { "$ref": "#/$defs/rational" },
+            "variableFrameRate": { "type": "boolean" },
+            "hasAlpha": { "type": "boolean" },
+            "hasAudio": { "type": "boolean" },
+            "sampleRate": { "type": "integer", "minimum": 1 },
+            "channels": { "type": "integer", "minimum": 1 },
+            "codec": { "type": "string" },
+            "container": { "type": "string" },
+            "colorSpace": { "type": "string" },
+            "transfer": { "type": "string" }
+          }
+        }
+      }
+    },
+
+    "composition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "width", "height", "frameRate", "duration", "background", "layers", "markers"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ulid" },
+        "name": { "type": "string" },
+        "width": { "type": "integer", "minimum": 16, "maximum": 8192 },
+        "height": { "type": "integer", "minimum": 16, "maximum": 8192 },
+        "frameRate": { "$ref": "#/$defs/rational" },
+        "duration": { "$ref": "#/$defs/ticks", "minimum": 1 },
+        "background": { "$ref": "#/$defs/color" },
+        "layers": { "type": "array", "items": { "$ref": "#/$defs/layer" } },
+        "markers": { "type": "array", "items": { "$ref": "#/$defs/marker" } }
+      }
+    },
+
+    "marker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "time", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ulid" },
+        "time": { "$ref": "#/$defs/ticks", "minimum": 0 },
+        "duration": { "$ref": "#/$defs/ticks", "minimum": 0 },
+        "label": { "type": "string" },
+        "color": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "kind": { "enum": ["note", "beat"] }
+      }
+    },
+
+    "transform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["anchor", "position", "scale", "rotation", "opacity"],
+      "properties": {
+        "anchor": { "$ref": "#/$defs/animVec2" },
+        "position": { "$ref": "#/$defs/animVec2" },
+        "scale": { "$ref": "#/$defs/animVec2" },
+        "rotation": { "$ref": "#/$defs/animScalar" },
+        "opacity": { "$ref": "#/$defs/animScalar" },
+        "skew": { "$ref": "#/$defs/animScalar" },
+        "skewAxis": { "$ref": "#/$defs/animScalar" }
+      }
+    },
+
+    "geometry": {
+      "type": "object",
+      "required": ["type"],
+      "properties": { "type": { "enum": ["rect", "ellipse", "polygon", "star", "path"] } },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "rect" } } }, "then": {
+          "additionalProperties": false, "required": ["size"],
+          "properties": { "type": true, "size": { "$ref": "#/$defs/animVec2" }, "radius": { "$ref": "#/$defs/animScalar" } } } },
+        { "if": { "properties": { "type": { "const": "ellipse" } } }, "then": {
+          "additionalProperties": false, "required": ["size"],
+          "properties": { "type": true, "size": { "$ref": "#/$defs/animVec2" } } } },
+        { "if": { "properties": { "type": { "const": "polygon" } } }, "then": {
+          "additionalProperties": false, "required": ["points", "radius"],
+          "properties": { "type": true, "points": { "type": "integer", "minimum": 3, "maximum": 100 },
+            "radius": { "$ref": "#/$defs/animScalar" }, "roundness": { "$ref": "#/$defs/animScalar" } } } },
+        { "if": { "properties": { "type": { "const": "star" } } }, "then": {
+          "additionalProperties": false, "required": ["points", "outerRadius", "innerRadius"],
+          "properties": { "type": true, "points": { "type": "integer", "minimum": 3, "maximum": 100 },
+            "outerRadius": { "$ref": "#/$defs/animScalar" }, "innerRadius": { "$ref": "#/$defs/animScalar" },
+            "roundness": { "$ref": "#/$defs/animScalar" } } } },
+        { "if": { "properties": { "type": { "const": "path" } } }, "then": {
+          "additionalProperties": false, "required": ["path"],
+          "properties": { "type": true, "path": { "$ref": "#/$defs/animPath" } } } }
+      ]
+    },
+
+    "fill": {
+      "type": "object",
+      "required": ["type"],
+      "properties": { "type": { "enum": ["solid", "linear", "radial"] } },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "solid" } } }, "then": {
+          "additionalProperties": false, "required": ["color"],
+          "properties": { "type": true, "color": { "$ref": "#/$defs/animColor" } } } },
+        { "if": { "properties": { "type": { "enum": ["linear", "radial"] } } }, "then": {
+          "additionalProperties": false, "required": ["stops", "start", "end"],
+          "properties": {
+            "type": true,
+            "stops": { "type": "array", "minItems": 2, "items": {
+              "type": "object", "additionalProperties": false, "required": ["at", "color"],
+              "properties": { "at": { "type": "number", "minimum": 0, "maximum": 1 }, "color": { "$ref": "#/$defs/animColor" } } } },
+            "start": { "$ref": "#/$defs/animVec2" },
+            "end": { "$ref": "#/$defs/animVec2" } } } }
+      ]
+    },
+
+    "stroke": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "color"],
+      "properties": {
+        "width": { "$ref": "#/$defs/animScalar" },
+        "color": { "$ref": "#/$defs/animColor" },
+        "join": { "enum": ["miter", "round", "bevel"] },
+        "cap": { "enum": ["butt", "round", "square"] },
+        "dash": { "type": "array", "items": { "type": "number", "minimum": 0 } }
+      }
+    },
+
+    "shadow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["color", "offset", "blur"],
+      "properties": {
+        "color": { "$ref": "#/$defs/animColor" },
+        "offset": { "$ref": "#/$defs/animVec2" },
+        "blur": { "$ref": "#/$defs/animScalar" }
+      }
+    },
+
+    "audioSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["volume", "muted"],
+      "properties": {
+        "volume": { "$ref": "#/$defs/animScalar" },
+        "pan": { "$ref": "#/$defs/animScalar" },
+        "muted": { "type": "boolean" },
+        "fadeIn": { "$ref": "#/$defs/ticks", "minimum": 0 },
+        "fadeOut": { "$ref": "#/$defs/ticks", "minimum": 0 }
+      }
+    },
+
+    "effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "typeVersion", "enabled", "params"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ulid" },
+        "type": { "type": "string", "pattern": "^[a-z0-9]+(\\.[a-zA-Z0-9]+)+$" },
+        "typeVersion": { "type": "integer", "minimum": 1 },
+        "enabled": { "type": "boolean" },
+        "params": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              { "$ref": "#/$defs/animScalar" },
+              { "$ref": "#/$defs/animVec2" },
+              { "$ref": "#/$defs/animColor" },
+              { "$ref": "#/$defs/animString" }
+            ]
+          }
+        }
+      }
+    },
+
+    "mask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "mode", "inverted", "geometry"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ulid" },
+        "mode": { "enum": ["add", "subtract", "intersect"] },
+        "inverted": { "type": "boolean" },
+        "geometry": { "$ref": "#/$defs/geometry" },
+        "feather": { "$ref": "#/$defs/animScalar" },
+        "expansion": { "$ref": "#/$defs/animScalar" },
+        "opacity": { "$ref": "#/$defs/animScalar" }
+      }
+    },
+
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "duration"],
+      "properties": {
+        "type": { "type": "string", "pattern": "^[a-z0-9]+(\\.[a-zA-Z0-9]+)+$" },
+        "duration": { "$ref": "#/$defs/ticks", "minimum": 1 },
+        "params": { "type": "object" }
+      }
+    },
+
+    "layer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "name", "visible", "locked", "time", "transform"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ulid" },
+        "kind": { "enum": ["video", "image", "audio", "text", "shape", "group", "adjustment", "solid"] },
+        "name": { "type": "string" },
+        "label": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "visible": { "type": "boolean" },
+        "locked": { "type": "boolean" },
+        "solo": { "type": "boolean" },
+        "time": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["offset", "in", "out"],
+          "properties": {
+            "offset": { "$ref": "#/$defs/ticks" },
+            "in": { "$ref": "#/$defs/ticks" },
+            "out": { "$ref": "#/$defs/ticks" }
+          }
+        },
+        "parentId": { "$ref": "#/$defs/ulid" },
+        "transform": { "$ref": "#/$defs/transform" },
+        "blendMode": { "enum": ["normal", "multiply", "screen", "overlay", "add", "darken", "lighten", "difference",
+          "softLight", "hardLight", "colorDodge", "colorBurn", "hue", "saturation", "color", "luminosity"] },
+        "clipToBelow": { "type": "boolean" },
+        "masks": { "type": "array", "items": { "$ref": "#/$defs/mask" } },
+        "effects": { "type": "array", "items": { "$ref": "#/$defs/effect" } },
+        "motionBlur": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "shutterAngle": { "type": "number", "minimum": 0, "maximum": 720 },
+            "samples": { "type": "integer", "minimum": 2, "maximum": 64 }
+          }
+        },
+        "transitionIn": { "$ref": "#/$defs/transition" },
+        "transitionOut": { "$ref": "#/$defs/transition" },
+
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["assetId"],
+          "properties": {
+            "assetId": { "$ref": "#/$defs/ulid" },
+            "sourceStart": { "$ref": "#/$defs/ticks", "minimum": 0 },
+            "speed": { "type": "number", "minimum": 0.01, "maximum": 100 },
+            "reverse": { "type": "boolean" },
+            "freezeAt": { "$ref": "#/$defs/ticks", "minimum": 0 }
+          }
+        },
+        "fit": { "enum": ["none", "contain", "cover"] },
+        "audio": { "$ref": "#/$defs/audioSettings" },
+        "text": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["content", "font", "size", "color", "align"],
+          "properties": {
+            "content": { "$ref": "#/$defs/animString" },
+            "font": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["family", "weight", "italic"],
+              "properties": {
+                "family": { "type": "string" },
+                "assetId": { "$ref": "#/$defs/ulid" },
+                "weight": { "type": "integer", "minimum": 100, "maximum": 900 },
+                "italic": { "type": "boolean" }
+              }
+            },
+            "size": { "$ref": "#/$defs/animScalar" },
+            "color": { "$ref": "#/$defs/animColor" },
+            "align": { "enum": ["left", "center", "right"] },
+            "tracking": { "$ref": "#/$defs/animScalar" },
+            "leading": { "$ref": "#/$defs/animScalar" },
+            "stroke": { "$ref": "#/$defs/stroke" },
+            "shadow": { "$ref": "#/$defs/shadow" },
+            "background": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["color"],
+              "properties": { "color": { "$ref": "#/$defs/animColor" }, "padding": { "$ref": "#/$defs/animScalar" }, "radius": { "$ref": "#/$defs/animScalar" } }
+            }
+          }
+        },
+        "shape": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["geometry"],
+          "properties": {
+            "geometry": { "$ref": "#/$defs/geometry" },
+            "fill": { "$ref": "#/$defs/fill" },
+            "stroke": { "$ref": "#/$defs/stroke" }
+          }
+        },
+        "layers": { "type": "array", "items": { "$ref": "#/$defs/layer" } },
+        "collapse": { "type": "boolean" },
+        "color": { "$ref": "#/$defs/animColor" },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "video" } } }, "then": { "required": ["source", "audio"] } },
+        { "if": { "properties": { "kind": { "const": "image" } } }, "then": { "required": ["source"] } },
+        { "if": { "properties": { "kind": { "const": "audio" } } }, "then": { "required": ["source", "audio"] } },
+        { "if": { "properties": { "kind": { "const": "text" } } }, "then": { "required": ["text"] } },
+        { "if": { "properties": { "kind": { "const": "shape" } } }, "then": { "required": ["shape"] } },
+        { "if": { "properties": { "kind": { "const": "group" } } }, "then": { "required": ["layers"] } },
+        { "if": { "properties": { "kind": { "const": "solid" } } }, "then": { "required": ["color", "width", "height"] } },
+        { "if": { "properties": { "kind": { "not": { "enum": ["video", "image", "audio"] } } } }, "then": { "not": { "required": ["source"] } } },
+        { "if": { "properties": { "kind": { "not": { "const": "group" } } } }, "then": { "not": { "required": ["layers"] } } }
+      ]
+    }
+  }
+}
