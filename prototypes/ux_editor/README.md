@@ -25,5 +25,10 @@ flutter run
 flutter test
 ```
 
-Сборка APK на Windows: Android Gradle Plugin не принимает путь с кириллицей (`C:\Users\Ринат\...`).
-Пока проект не перенесён в ASCII-путь, собирайте из копии, например `D:\dev\_build\ux_editor`.
+Сборка APK:
+
+```bash
+flutter build apk --release
+```
+
+На Windows путь к проекту должен быть без кириллицы: Android Gradle Plugin его не принимает. Репозиторий лежит в `D:devevolion-editor`.

@@ -52,6 +52,7 @@
 
 | Инструмент | Путь |
 |---|---|
+| Репозиторий | `D:devevolion-editor` (путь без кириллицы и пробелов — требование Android Gradle Plugin) |
 | Flutter SDK (stable 3.50.1) | `D:\dev\flutter` |
 | JDK 17 (Temurin) | `D:\dev\jdk-17` |
 | Android SDK, NDK, CMake | `D:\dev\android-sdk` |
