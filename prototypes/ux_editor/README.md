@@ -31,4 +31,4 @@ flutter test
 flutter build apk --release
 ```
 
-На Windows путь к проекту должен быть без кириллицы: Android Gradle Plugin его не принимает. Репозиторий лежит в `D:devevolion-editor`.
+На Windows путь к проекту должен быть без кириллицы: Android Gradle Plugin его не принимает. Репозиторий лежит в `D:\dev\evolion-editor`.
