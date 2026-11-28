@@ -16,6 +16,8 @@ AI собирает **редактируемый** проект через ва�
 | [docs/product/PRD.md](docs/product/PRD.md) | PRD: продукт, аудитория, сценарии, требования и объём MVP |
 | [docs/product/TZ.md](docs/product/TZ.md) | Техническое задание v1.0 (рабочее название — Vexa Studio) |
 | [docs/design/BRAND.md](docs/design/BRAND.md) | Бренд, палитра и UI-принципы |
+| [docs/design/SCREENS.md](docs/design/SCREENS.md) | Карта экранов, панели, состояния, жесты |
+| [docs/design/USER_FLOWS.md](docs/design/USER_FLOWS.md) | Пользовательские сценарии S1–S6 |
 | [docs/architecture/adr/](docs/architecture/adr/) | Архитектурные решения (ADR) |
 
 ## Архитектура (предварительно)

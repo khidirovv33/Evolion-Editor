@@ -1,6 +1,6 @@
 # Evolion Editor — Product Requirements Document (PRD)
 
-- **Версия:** 0.1 (черновик на согласование)
+- **Версия:** 1.0 (согласовано 2026-11-29)
 - **Дата:** 2026-11-29
 - **Шаг роадмапа:** 01 · Product Definition
 - **Источники:** [ТЗ](TZ.md), [роадмап](../roadmap/ROADMAP.md), [бренд](../design/BRAND.md), [UI-концепт](../design/ui-concept.webp)
