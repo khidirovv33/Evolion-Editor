@@ -14,6 +14,8 @@ AI собирает **редактируемый** проект через ва�
 |---|---|
 | [docs/roadmap/ROADMAP.md](docs/roadmap/ROADMAP.md) | Дорожная карта: 12 шагов, первый спринт, статус |
 | [docs/product/PRD.md](docs/product/PRD.md) | PRD: продукт, аудитория, сценарии, требования и объём MVP |
+| [docs/product/ALIGHT_PARITY.md](docs/product/ALIGHT_PARITY.md) | Паритет с Alight Motion: функции, требования, релизы |
+| [prototypes/ux_editor](prototypes/ux_editor/) | UX-прототип главного редактора (Flutter) |
 | [docs/product/TZ.md](docs/product/TZ.md) | Техническое задание v1.0 (рабочее название — Vexa Studio) |
 | [docs/design/BRAND.md](docs/design/BRAND.md) | Бренд, палитра и UI-принципы |
 | [docs/design/SCREENS.md](docs/design/SCREENS.md) | Карта экранов, панели, состояния, жесты |
