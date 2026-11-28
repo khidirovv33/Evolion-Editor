@@ -12,9 +12,10 @@ AI собирает **редактируемый** проект через ва�
 
 | Документ | Описание |
 |---|---|
-| [docs/TZ.md](docs/TZ.md) | Техническое задание v1.0 (рабочее название — Vexa Studio) |
-| [docs/BRAND.md](docs/BRAND.md) | Бренд, палитра и UI-принципы |
-| [docs/adr/](docs/adr/) | Архитектурные решения (ADR) |
+| [docs/roadmap/ROADMAP.md](docs/roadmap/ROADMAP.md) | Дорожная карта: 12 шагов, первый спринт, статус |
+| [docs/product/TZ.md](docs/product/TZ.md) | Техническое задание v1.0 (рабочее название — Vexa Studio) |
+| [docs/design/BRAND.md](docs/design/BRAND.md) | Бренд, палитра и UI-принципы |
+| [docs/architecture/adr/](docs/architecture/adr/) | Архитектурные решения (ADR) |
 
 ## Архитектура (предварительно)
 
@@ -29,16 +30,15 @@ AI собирает **редактируемый** проект через ва�
 | Backend (необязателен для локального монтажа) | Go + PostgreSQL + S3 |
 | CI | GitHub Actions |
 
-Стек подтверждается техническими прототипами (этап 0), см. [ADR-0001](docs/adr/0001-initial-stack.md).
+Стек подтверждается техническими прототипами, см. [ADR-0001](docs/architecture/adr/0001-initial-stack.md).
 
-## Этапы
+## Шаги разработки
 
-0. Исследование и прототипы: Flutter ↔ C++ FFI, воспроизведение, аппаратное декодирование, GPU, тестовый экспорт, лицензии.
-1. MVP редактора: проект, импорт, preview, timeline, trim/split, текст, музыка, экспорт, автосохранение.
-2. Timeline и Motion: многослойность, keyframes, кривые, маски, blend modes, переходы.
-3. Color и Effects: цветокоррекция, Lift/Gamma/Gain, кривые, LUT, scopes, каталог эффектов.
-4. AI Studio: анализ исходников, монтажный план, применение операций через внутренний API.
-5. Стабилизация и релиз.
+01 Product Definition → 02 UX/UI Design → 03 Technical Architecture → 04 Technical Spikes / PoC →
+05 Project Foundation → 06 Core Editing Engine → 07 Motion Design Engine → 08 Color, Effects & Audio →
+09 AI Studio → 10 Export Engine → 11 Backend & Cloud → 12 Testing & Release.
+
+Подробности и статус: [docs/roadmap/ROADMAP.md](docs/roadmap/ROADMAP.md).
 
 ## Ветки
 
