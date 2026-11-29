@@ -12,9 +12,20 @@ AI собирает **редактируемый** проект через ва�
 
 | Документ | Описание |
 |---|---|
-| [docs/TZ.md](docs/TZ.md) | Техническое задание v1.0 (рабочее название — Vexa Studio) |
-| [docs/BRAND.md](docs/BRAND.md) | Бренд, палитра и UI-принципы |
-| [docs/adr/](docs/adr/) | Архитектурные решения (ADR) |
+| [docs/roadmap/ROADMAP.md](docs/roadmap/ROADMAP.md) | Дорожная карта: 12 шагов, первый спринт, статус |
+| [docs/product/PRD.md](docs/product/PRD.md) | PRD: продукт, аудитория, сценарии, требования и объём MVP |
+| [docs/product/ALIGHT_PARITY.md](docs/product/ALIGHT_PARITY.md) | Паритет с Alight Motion: функции, требования, релизы |
+| [prototypes/ux_editor](prototypes/ux_editor/) | UX-прототип главного редактора (Flutter) |
+| [docs/product/TZ.md](docs/product/TZ.md) | Техническое задание v1.0 (рабочее название — Vexa Studio) |
+| [docs/design/BRAND.md](docs/design/BRAND.md) | Бренд, палитра и UI-принципы |
+| [docs/design/DESIGN_SYSTEM.md](docs/design/DESIGN_SYSTEM.md) | Дизайн-система: токены, компоненты, доступность |
+| [apps/mobile/packages/evolion_ui](apps/mobile/packages/evolion_ui/) | Flutter-пакет дизайн-системы и галерея компонентов |
+| [docs/design/SCREENS.md](docs/design/SCREENS.md) | Карта экранов, панели, состояния, жесты |
+| [docs/design/USER_FLOWS.md](docs/design/USER_FLOWS.md) | Пользовательские сценарии S1–S6 |
+| [docs/architecture/PROJECT_MODEL.md](docs/architecture/PROJECT_MODEL.md) | Модель проекта и Timeline: сущности, время, вычисление кадра, хранение, операции |
+| [shared/project-format/](shared/project-format/) | JSON Schema формата проекта, валидатор, пример |
+| [docs/architecture/TECH_SPIKES.md](docs/architecture/TECH_SPIKES.md) | План технических экспериментов (PoC) с критериями |
+| [docs/architecture/adr/](docs/architecture/adr/) | Архитектурные решения (ADR) |
 
 ## Архитектура (предварительно)
 
@@ -24,21 +35,20 @@ AI собирает **редактируемый** проект через ва�
 | Android интеграция | Kotlin |
 | iOS интеграция | Swift (AVFoundation, VideoToolbox, Metal) |
 | Native core: timeline, композиция, эффекты | C++ |
-| Кодеки и контейнеры | FFmpeg + системные API |
+| Кодеки и контейнеры | системные API: MediaCodec / AVFoundation ([ADR-0004](docs/architecture/adr/0004-role-of-ffmpeg.md)) |
 | GPU | Metal (iOS), Vulkan / Android graphics (Android) |
 | Backend (необязателен для локального монтажа) | Go + PostgreSQL + S3 |
 | CI | GitHub Actions |
 
-Стек подтверждается техническими прототипами (этап 0), см. [ADR-0001](docs/adr/0001-initial-stack.md).
+Стек подтверждается техническими прототипами, см. [ADR-0001](docs/architecture/adr/0001-initial-stack.md).
 
-## Этапы
+## Шаги разработки
 
-0. Исследование и прототипы: Flutter ↔ C++ FFI, воспроизведение, аппаратное декодирование, GPU, тестовый экспорт, лицензии.
-1. MVP редактора: проект, импорт, preview, timeline, trim/split, текст, музыка, экспорт, автосохранение.
-2. Timeline и Motion: многослойность, keyframes, кривые, маски, blend modes, переходы.
-3. Color и Effects: цветокоррекция, Lift/Gamma/Gain, кривые, LUT, scopes, каталог эффектов.
-4. AI Studio: анализ исходников, монтажный план, применение операций через внутренний API.
-5. Стабилизация и релиз.
+01 Product Definition → 02 UX/UI Design → 03 Technical Architecture → 04 Technical Spikes / PoC →
+05 Project Foundation → 06 Core Editing Engine → 07 Motion Design Engine → 08 Color, Effects & Audio →
+09 AI Studio → 10 Export Engine → 11 Backend & Cloud → 12 Testing & Release.
+
+Подробности и статус: [docs/roadmap/ROADMAP.md](docs/roadmap/ROADMAP.md).
 
 ## Ветки
 
