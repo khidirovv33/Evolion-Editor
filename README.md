@@ -18,6 +18,8 @@ AI собирает **редактируемый** проект через ва�
 | [prototypes/ux_editor](prototypes/ux_editor/) | UX-прототип главного редактора (Flutter) |
 | [docs/product/TZ.md](docs/product/TZ.md) | Техническое задание v1.0 (рабочее название — Vexa Studio) |
 | [docs/design/BRAND.md](docs/design/BRAND.md) | Бренд, палитра и UI-принципы |
+| [docs/design/DESIGN_SYSTEM.md](docs/design/DESIGN_SYSTEM.md) | Дизайн-система: токены, компоненты, доступность |
+| [apps/mobile/packages/evolion_ui](apps/mobile/packages/evolion_ui/) | Flutter-пакет дизайн-системы и галерея компонентов |
 | [docs/design/SCREENS.md](docs/design/SCREENS.md) | Карта экранов, панели, состояния, жесты |
 | [docs/design/USER_FLOWS.md](docs/design/USER_FLOWS.md) | Пользовательские сценарии S1–S6 |
 | [docs/architecture/PROJECT_MODEL.md](docs/architecture/PROJECT_MODEL.md) | Модель проекта и Timeline: сущности, время, вычисление кадра, хранение, операции |
