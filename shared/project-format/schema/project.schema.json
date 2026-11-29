@@ -18,7 +18,12 @@
         "name": { "type": "string", "minLength": 1, "maxLength": 200 },
         "createdAt": { "type": "string", "format": "date-time" },
         "modifiedAt": { "type": "string", "format": "date-time" },
-        "appVersion": { "type": "string" }
+        "appVersion": { "type": "string" },
+        "revision": {
+          "description": "Number of transactions applied since the project was created; journal entries with seq <= revision are already in this snapshot",
+          "type": "integer",
+          "minimum": 0
+        }
       }
     },
     "settings": {
