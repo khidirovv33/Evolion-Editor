@@ -68,7 +68,7 @@ flowchart TB
 | **Timeline / Animation** | C++ | `engine/timeline`, `engine/animation` | время в тиках, иерархия групп, keyframes, parenting, вычисление сцены на момент T ([SP-3](../../prototypes/spikes/sp3_animation/REPORT.md)) | не знает о GPU |
 | **Render Graph** | C++ | `engine/renderer` | граф кадра: источники → маски → эффекты → наложение; кэш кадров; одинаков для preview и export | не знает о платформе |
 | **Effects** | C++ + шейдеры | `engine/effects`, `shared/effects` | каталог эффектов, параметры, шейдеры ([EFFECTS](EFFECTS.md)) | |
-| **Color** | C++ + шейдеры | `engine/color` | преобразования цвета, LUT, scopes ([ADR-0007](adr/0007-color-pipeline.md)) | |
+| **Color** | C++ + шейдеры | `engine/color` | преобразования цвета, режим смешивания проекта (по умолчанию как в Alight Motion), LUT, scopes ([ADR-0007](adr/0007-color-pipeline.md)) | |
 | **Audio Engine** | C++ | `engine/audio` | микшер, громкость, панорама, fade, ресемплинг, аудиочасы | |
 | **Export** | C++ | `engine/export` | рендер вне реального времени, кодирование, упаковка, очередь, отмена | |
 | **MediaBackend** | C++ интерфейс | `engine/media` | demux / decode / encode / mux / метаданные / миниатюры ([ADR-0004](adr/0004-role-of-ffmpeg.md)) | |

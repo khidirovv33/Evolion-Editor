@@ -124,6 +124,18 @@ test('rejects source on a text layer and children on a shape', () => {
   expectError(q, 'schema');
 });
 
+test('compositing: optional, gamma or linear only (ADR-0007)', () => {
+  const p = example();
+  delete p.settings.compositing;
+  assert.deepEqual(validateProject(p).errors, []); // default = gamma (Alight Motion-like)
+  for (const mode of ['gamma', 'linear']) {
+    p.settings.compositing = mode;
+    assert.deepEqual(validateProject(p).errors, []);
+  }
+  p.settings.compositing = 'log';
+  expectError(p, 'schema');
+});
+
 test('rejects missing main composition', () => {
   const p = example();
   p.mainCompositionId = '01JE0EVQ0000000000000000ZZ';

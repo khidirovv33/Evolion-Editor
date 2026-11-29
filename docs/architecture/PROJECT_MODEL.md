@@ -88,6 +88,7 @@ classDiagram
 | `colorSpace` | рабочее цветовое пространство: `srgb` (Rec.709 гамма). Расширения (`rec2020-pq` и т. п.) — отдельная задача HDR | `srgb` |
 | `audioSampleRate` | частота микширования | `48000` |
 | `previewQuality` | `full` / `half` / `quarter` / `auto` | `auto` |
+| `compositing` | пространство смешивания и эффектов: `gamma` — как в Alight Motion, `linear` — линейный свет ([ADR-0007](adr/0007-color-pipeline.md)) | `gamma` |
 
 ### 3.3 Asset
 
