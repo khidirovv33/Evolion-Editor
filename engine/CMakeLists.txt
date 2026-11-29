@@ -30,7 +30,11 @@ if(EVO_SHARED)
   set(CMAKE_CXX_VISIBILITY_PRESET hidden)
   set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
   add_compile_options(-ffunction-sections -fdata-sections)
-  if(NOT APPLE)
+  if(MINGW)
+    # Host DLL for Dart FFI tests: exports come from EVO_API (dllexport);
+    # link the C++ runtime statically so the DLL has no runtime dependencies.
+    add_link_options(-Wl,--gc-sections -static)
+  elseif(NOT APPLE)
     # --exclude-libs hides symbols of statically linked archives (libc++).
     add_link_options(-Wl,--gc-sections -Wl,--exclude-libs,ALL)
   endif()
