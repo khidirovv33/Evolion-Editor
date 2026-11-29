@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
 
-/// Brand lockup: mark + EVOLION + EDITOR (BRAND.md). The mark is the layered
-/// "play" from the UI concept; replace when the final brand mark is approved.
+/// Brand lockup: mark + EVOLION + EDITOR (BRAND.md). The mark is the diamond
+/// from the brand guidelines (approved 2026-11-29): an outer translucent
+/// diamond with a solid bright-teal core — a nod to the keyframe ◆.
 class EvoLogo extends StatelessWidget {
   const EvoLogo({super.key, this.size = 44, this.showWordmark = true});
   final double size;
@@ -57,19 +58,17 @@ class _MarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    final back = Path()
-      ..moveTo(w * 0.08, h * 0.12)
-      ..lineTo(w * 0.62, h * 0.5)
-      ..lineTo(w * 0.08, h * 0.88)
+    Path diamond(double inset) => Path()
+      ..moveTo(w / 2, h * inset)
+      ..lineTo(w * (1 - inset), h / 2)
+      ..lineTo(w / 2, h * (1 - inset))
+      ..lineTo(w * inset, h / 2)
       ..close();
-    final front = Path()
-      ..moveTo(w * 0.34, h * 0.12)
-      ..lineTo(w * 0.94, h * 0.5)
-      ..lineTo(w * 0.34, h * 0.88)
-      ..close();
+    final back = diamond(0.07);
+    final front = diamond(0.25);
     canvas.drawPath(
       back,
-      Paint()..color = EvoColors.accent.withValues(alpha: 0.45),
+      Paint()..color = EvoColors.accent.withValues(alpha: 0.35),
     );
     canvas.drawPath(
       front,
