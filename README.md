@@ -33,7 +33,7 @@ AI собирает **редактируемый** проект через ва�
 | Android интеграция | Kotlin |
 | iOS интеграция | Swift (AVFoundation, VideoToolbox, Metal) |
 | Native core: timeline, композиция, эффекты | C++ |
-| Кодеки и контейнеры | FFmpeg + системные API |
+| Кодеки и контейнеры | системные API: MediaCodec / AVFoundation ([ADR-0004](docs/architecture/adr/0004-role-of-ffmpeg.md)) |
 | GPU | Metal (iOS), Vulkan / Android graphics (Android) |
 | Backend (необязателен для локального монтажа) | Go + PostgreSQL + S3 |
 | CI | GitHub Actions |
