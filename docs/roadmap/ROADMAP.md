@@ -17,7 +17,7 @@
 |---|---|---|---|
 | 01 | Product Definition | PRD и список требований | ✅ [PRD](../product/PRD.md), [паритет с Alight Motion](../product/ALIGHT_PARITY.md) |
 | 02 | UX/UI Design | карта экранов, user flows, дизайн-система, прототип | ✅ экраны, сценарии, UX-прототип, [дизайн-система](../design/DESIGN_SYSTEM.md) |
-| 03 | Technical Architecture | архитектурные документы и диаграммы | 🔶 [ARCHITECTURE.md](../architecture/ARCHITECTURE.md), модель проекта, C API, [эффекты](../architecture/EFFECTS.md), ADR-0002…0007 (черновик); GPU-бэкенд и 2D-растеризация — после SP-2 / SP-4 |
+| 03 | Technical Architecture | архитектурные документы и диаграммы | ✅ [ARCHITECTURE.md](../architecture/ARCHITECTURE.md), модель проекта, C API, [эффекты](../architecture/EFFECTS.md), ADR-0002…0007 (согласовано 2026-11-29); GPU-бэкенд и 2D-растеризация дополнятся после SP-2 / SP-4 |
 | 04 | Technical Spikes / PoC | технический прототип и отчёт о рисках | ⏭ следующий: [план экспериментов](../architecture/TECH_SPIKES.md) |
 | 05 | Project Foundation | запускающийся каркас приложения | — |
 | 06 | Core Editing Engine | базовый рабочий редактор | — |

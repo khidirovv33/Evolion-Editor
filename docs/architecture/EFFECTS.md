@@ -1,6 +1,6 @@
 # Evolion Editor — эффекты
 
-- **Версия:** 0.1 (черновик на согласование)
+- **Версия:** 1.0 (согласовано 2026-11-29)
 - **Дата:** 2026-11-29
 - **Каталог:** [`shared/effects/catalog.json`](../../shared/effects/catalog.json) — машиночитаемый, проверяется тестами
   (`shared/project-format/test/effects.test.mjs`)

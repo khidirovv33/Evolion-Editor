@@ -1,6 +1,6 @@
 # ADR-0005: Проектом владеет C++-ядро; граница — C API с JSON-операциями
 
-- **Статус:** предложено
+- **Статус:** принято (2026-11-29)
 - **Дата:** 2026-11-29
 - **Основание:** [SP-0](../../../prototypes/spikes/sp0_ffi_texture/REPORT.md), [SP-3](../../../prototypes/spikes/sp3_animation/REPORT.md), [SP-7](../../../prototypes/spikes/sp7_project_model/REPORT.md)
 

@@ -1,6 +1,6 @@
 # Evolion Editor — архитектура
 
-- **Версия:** 0.1 (черновик на согласование)
+- **Версия:** 1.0 (согласовано 2026-11-29)
 - **Дата:** 2026-11-29
 - **Шаг роадмапа:** 03 · Technical Architecture
 - **Основано на:** [PRD](../product/PRD.md), [модель проекта](PROJECT_MODEL.md), ADR [0001](adr/0001-initial-stack.md)–[0007](adr/0007-color-pipeline.md),
