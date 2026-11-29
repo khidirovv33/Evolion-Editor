@@ -53,6 +53,18 @@ AI собирает **редактируемый** проект через ва�
 
 Подробности и статус: [docs/roadmap/ROADMAP.md](docs/roadmap/ROADMAP.md).
 
+## Структура
+
+| Путь | Что это |
+|---|---|
+| [apps/mobile](apps/mobile/) | Flutter-приложение, пакеты [evolion_ui](apps/mobile/packages/evolion_ui/) и [engine_bridge](apps/mobile/packages/engine_bridge/) |
+| [engine](engine/) | C++-ядро и его C API |
+| [shared](shared/) | формат проекта, C API, каталог эффектов |
+| [docs](docs/) | продукт, дизайн, архитектура, роадмап |
+| [prototypes](prototypes/) | UX-прототип и технические эксперименты (одноразовый код) |
+
+Как работать с репозиторием — [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Ветки
 
 - `main` — защищённая стабильная ветка.

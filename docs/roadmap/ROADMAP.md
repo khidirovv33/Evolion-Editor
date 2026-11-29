@@ -19,7 +19,7 @@
 | 02 | UX/UI Design | карта экранов, user flows, дизайн-система, прототип | ✅ экраны, сценарии, UX-прототип, [дизайн-система](../design/DESIGN_SYSTEM.md) |
 | 03 | Technical Architecture | архитектурные документы и диаграммы | ✅ [ARCHITECTURE.md](../architecture/ARCHITECTURE.md), модель проекта, C API, [эффекты](../architecture/EFFECTS.md), ADR-0002…0007 (согласовано 2026-11-29); GPU-бэкенд и 2D-растеризация дополнятся после SP-2 / SP-4 |
 | 04 | Technical Spikes / PoC | технический прототип и отчёт о рисках | ⏭ следующий: [план экспериментов](../architecture/TECH_SPIKES.md) |
-| 05 | Project Foundation | запускающийся каркас приложения | — |
+| 05 | Project Foundation | запускающийся каркас приложения | 🔶 C++-ядро с C API, engine_bridge, приложение (главная, редактор-оболочка, настройки, RU/EN), CI, правила Git; предпросмотр и медиа — шаг 06 |
 | 06 | Core Editing Engine | базовый рабочий редактор | — |
 | 07 | Motion Design Engine | система Motion Design | — |
 | 08 | Color, Effects & Audio | инструменты постобработки | — |
