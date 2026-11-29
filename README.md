@@ -22,6 +22,9 @@ AI собирает **редактируемый** проект через ва�
 | [apps/mobile/packages/evolion_ui](apps/mobile/packages/evolion_ui/) | Flutter-пакет дизайн-системы и галерея компонентов |
 | [docs/design/SCREENS.md](docs/design/SCREENS.md) | Карта экранов, панели, состояния, жесты |
 | [docs/design/USER_FLOWS.md](docs/design/USER_FLOWS.md) | Пользовательские сценарии S1–S6 |
+| [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md) | Архитектура: модули, граница Dart ↔ C++, потоки, сценарии |
+| [docs/architecture/EFFECTS.md](docs/architecture/EFFECTS.md) | Эффекты: формат описания и каталог 1.0 |
+| [shared/engine-api](shared/engine-api/) | C API ядра (черновик) |
 | [docs/architecture/PROJECT_MODEL.md](docs/architecture/PROJECT_MODEL.md) | Модель проекта и Timeline: сущности, время, вычисление кадра, хранение, операции |
 | [shared/project-format/](shared/project-format/) | JSON Schema формата проекта, валидатор, пример |
 | [docs/architecture/TECH_SPIKES.md](docs/architecture/TECH_SPIKES.md) | План технических экспериментов (PoC) с критериями |
