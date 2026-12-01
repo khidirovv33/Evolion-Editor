@@ -113,12 +113,20 @@ class ChannelPreviewSurface implements PreviewSurface {
   }
 
   @override
-  Future<void> dispose() async {
+  Future<void> dispose() => _dispose(detach: true);
+
+  /// Used when the project closes: the engine-side preview dies with the
+  /// project, so Kotlin must not send a detach for this (possibly reused)
+  /// project address afterwards.
+  Future<void> disposeForClose() => _dispose(detach: false);
+
+  Future<void> _dispose({required bool detach}) async {
     if (_disposed) return;
     _disposed = true;
     _onDisposed?.call(this);
     await previewChannel.invokeMethod<void>('dispose', {
       'textureId': textureId,
+      'detach': detach,
     });
   }
 }

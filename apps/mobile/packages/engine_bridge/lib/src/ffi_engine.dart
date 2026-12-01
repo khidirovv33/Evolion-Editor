@@ -583,7 +583,7 @@ class _FfiProject implements EvoProject {
     // Previews still open: release their textures. The engine ignores the
     // late detach from Kotlin once the project is closed.
     for (final p in _previews.toList()) {
-      unawaited(p.dispose());
+      unawaited(p.disposeForClose());
     }
     _previews.clear();
     _b.projectClose(_handle);

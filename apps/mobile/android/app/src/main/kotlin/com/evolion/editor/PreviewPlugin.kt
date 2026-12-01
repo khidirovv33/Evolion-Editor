@@ -50,7 +50,8 @@ class PreviewPlugin private constructor(private val textures: TextureRegistry) :
                     result.success(null)
                 }
                 "dispose" -> {
-                    entries.remove(call.longArg("textureId"))?.let { dispose(it) }
+                    val detach = call.argument<Boolean>("detach") ?: true
+                    entries.remove(call.longArg("textureId"))?.let { dispose(it, detach) }
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -95,10 +96,12 @@ class PreviewPlugin private constructor(private val textures: TextureRegistry) :
         nativeSetSurface(entry.project, entry.producer.surface, entry.width, entry.height)
     }
 
-    private fun dispose(entry: Entry) {
+    private fun dispose(entry: Entry, detach: Boolean = true) {
         entry.disposed = true
         // Detach first: the engine stops touching the surface before it is released.
-        nativeSetSurface(entry.project, null, 0, 0)
+        // Not after the project was closed: its preview is already gone and the
+        // address may belong to a newer project.
+        if (detach) nativeSetSurface(entry.project, null, 0, 0)
         entry.producer.release()
     }
 
