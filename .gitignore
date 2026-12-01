@@ -74,3 +74,8 @@ node_modules/
 
 # Local tooling
 .claude/
+
+# C++ build dirs
+engine/build*/
+prototypes/spikes/*/build*/
+test-work/

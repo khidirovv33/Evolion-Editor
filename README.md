@@ -22,6 +22,9 @@ AI собирает **редактируемый** проект через ва�
 | [apps/mobile/packages/evolion_ui](apps/mobile/packages/evolion_ui/) | Flutter-пакет дизайн-системы и галерея компонентов |
 | [docs/design/SCREENS.md](docs/design/SCREENS.md) | Карта экранов, панели, состояния, жесты |
 | [docs/design/USER_FLOWS.md](docs/design/USER_FLOWS.md) | Пользовательские сценарии S1–S6 |
+| [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md) | Архитектура: модули, граница Dart ↔ C++, потоки, сценарии |
+| [docs/architecture/EFFECTS.md](docs/architecture/EFFECTS.md) | Эффекты: формат описания и каталог 1.0 |
+| [shared/engine-api](shared/engine-api/) | C API ядра (черновик) |
 | [docs/architecture/PROJECT_MODEL.md](docs/architecture/PROJECT_MODEL.md) | Модель проекта и Timeline: сущности, время, вычисление кадра, хранение, операции |
 | [shared/project-format/](shared/project-format/) | JSON Schema формата проекта, валидатор, пример |
 | [docs/architecture/TECH_SPIKES.md](docs/architecture/TECH_SPIKES.md) | План технических экспериментов (PoC) с критериями |
@@ -49,6 +52,18 @@ AI собирает **редактируемый** проект через ва�
 09 AI Studio → 10 Export Engine → 11 Backend & Cloud → 12 Testing & Release.
 
 Подробности и статус: [docs/roadmap/ROADMAP.md](docs/roadmap/ROADMAP.md).
+
+## Структура
+
+| Путь | Что это |
+|---|---|
+| [apps/mobile](apps/mobile/) | Flutter-приложение, пакеты [evolion_ui](apps/mobile/packages/evolion_ui/) и [engine_bridge](apps/mobile/packages/engine_bridge/) |
+| [engine](engine/) | C++-ядро и его C API |
+| [shared](shared/) | формат проекта, C API, каталог эффектов |
+| [docs](docs/) | продукт, дизайн, архитектура, роадмап |
+| [prototypes](prototypes/) | UX-прототип и технические эксперименты (одноразовый код) |
+
+Как работать с репозиторием — [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Ветки
 

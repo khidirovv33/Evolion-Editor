@@ -1,0 +1,105 @@
+{
+  "format": "evolion.effects",
+  "version": 1,
+  "description": "Effect catalog for Evolion 1.0 (docs/architecture/EFFECTS.md). Shared by preview, export, UI and the validator.",
+  "effects": [
+    {
+      "type": "evolion.blur.gaussian", "typeVersion": 1, "category": "blur", "name": { "ru": "Размытие", "en": "Gaussian blur" }, "prd": "FX-2",
+      "params": [
+        { "name": "radius", "kind": "scalar", "default": 10, "min": 0, "max": 200, "unit": "px", "label": { "ru": "Радиус", "en": "Radius" } },
+        { "name": "repeatEdges", "kind": "bool", "default": true, "animatable": false, "label": { "ru": "Повторять края", "en": "Repeat edges" } }
+      ]
+    },
+    {
+      "type": "evolion.blur.directional", "typeVersion": 1, "category": "blur", "name": { "ru": "Размытие в движении", "en": "Directional blur" }, "prd": "FX-2",
+      "params": [
+        { "name": "length", "kind": "scalar", "default": 20, "min": 0, "max": 400, "unit": "px", "label": { "ru": "Длина", "en": "Length" } },
+        { "name": "angle", "kind": "scalar", "default": 0, "min": -360, "max": 360, "unit": "deg", "label": { "ru": "Угол", "en": "Angle" } }
+      ]
+    },
+    {
+      "type": "evolion.blur.radial", "typeVersion": 1, "category": "blur", "name": { "ru": "Радиальное размытие", "en": "Radial blur" }, "prd": "FX-2",
+      "params": [
+        { "name": "amount", "kind": "scalar", "default": 0.2, "min": 0, "max": 1, "label": { "ru": "Сила", "en": "Amount" } },
+        { "name": "center", "kind": "vec2", "default": [0, 0], "unit": "px", "label": { "ru": "Центр", "en": "Center" } },
+        { "name": "mode", "kind": "enum", "default": "zoom", "values": ["zoom", "spin"], "animatable": false, "label": { "ru": "Режим", "en": "Mode" } }
+      ]
+    },
+    {
+      "type": "evolion.light.glow", "typeVersion": 1, "category": "light", "name": { "ru": "Свечение", "en": "Glow" }, "prd": "FX-2",
+      "params": [
+        { "name": "radius", "kind": "scalar", "default": 24, "min": 0, "max": 300, "unit": "px", "label": { "ru": "Радиус", "en": "Radius" } },
+        { "name": "intensity", "kind": "scalar", "default": 0.6, "min": 0, "max": 4, "label": { "ru": "Интенсивность", "en": "Intensity" } },
+        { "name": "threshold", "kind": "scalar", "default": 0.5, "min": 0, "max": 1, "label": { "ru": "Порог", "en": "Threshold" } },
+        { "name": "color", "kind": "color", "default": [1, 1, 1, 1], "label": { "ru": "Цвет", "en": "Color" } }
+      ]
+    },
+    {
+      "type": "evolion.stylize.shadow", "typeVersion": 1, "category": "stylize", "name": { "ru": "Тень", "en": "Drop shadow" }, "prd": "SHP-6",
+      "params": [
+        { "name": "color", "kind": "color", "default": [0, 0, 0, 0.6], "label": { "ru": "Цвет", "en": "Color" } },
+        { "name": "offset", "kind": "vec2", "default": [0, 8], "unit": "px", "label": { "ru": "Смещение", "en": "Offset" } },
+        { "name": "blur", "kind": "scalar", "default": 16, "min": 0, "max": 200, "unit": "px", "label": { "ru": "Размытие", "en": "Blur" } }
+      ]
+    },
+    {
+      "type": "evolion.stylize.stroke", "typeVersion": 1, "category": "stylize", "name": { "ru": "Обводка", "en": "Stroke" }, "prd": "SHP-6",
+      "params": [
+        { "name": "width", "kind": "scalar", "default": 4, "min": 0, "max": 200, "unit": "px", "label": { "ru": "Толщина", "en": "Width" } },
+        { "name": "color", "kind": "color", "default": [1, 1, 1, 1], "label": { "ru": "Цвет", "en": "Color" } },
+        { "name": "position", "kind": "enum", "default": "outside", "values": ["outside", "center", "inside"], "animatable": false, "label": { "ru": "Положение", "en": "Position" } }
+      ]
+    },
+    {
+      "type": "evolion.stylize.vignette", "typeVersion": 1, "category": "stylize", "name": { "ru": "Виньетка", "en": "Vignette" }, "prd": "FX-2",
+      "params": [
+        { "name": "amount", "kind": "scalar", "default": 0.4, "min": 0, "max": 1, "label": { "ru": "Сила", "en": "Amount" } },
+        { "name": "softness", "kind": "scalar", "default": 0.5, "min": 0, "max": 1, "label": { "ru": "Мягкость", "en": "Softness" } }
+      ]
+    },
+    {
+      "type": "evolion.motion.shake", "typeVersion": 1, "category": "motion", "name": { "ru": "Тряска", "en": "Shake" }, "prd": "FX-2",
+      "params": [
+        { "name": "strength", "kind": "scalar", "default": 20, "min": 0, "max": 500, "unit": "px", "label": { "ru": "Сила", "en": "Strength" } },
+        { "name": "frequency", "kind": "scalar", "default": 8, "min": 0.1, "max": 60, "unit": "Hz", "label": { "ru": "Частота", "en": "Frequency" } },
+        { "name": "rotation", "kind": "scalar", "default": 0, "min": 0, "max": 45, "unit": "deg", "label": { "ru": "Вращение", "en": "Rotation" } },
+        { "name": "seed", "kind": "int", "default": 1, "min": 0, "max": 9999, "animatable": false, "label": { "ru": "Вариант", "en": "Seed" } }
+      ]
+    },
+    {
+      "type": "evolion.color.adjust", "typeVersion": 1, "category": "color", "name": { "ru": "Коррекция", "en": "Adjust" }, "prd": "FX-2, COL-1",
+      "params": [
+        { "name": "exposure", "kind": "scalar", "default": 0, "min": -5, "max": 5, "unit": "EV", "label": { "ru": "Экспозиция", "en": "Exposure" } },
+        { "name": "contrast", "kind": "scalar", "default": 0, "min": -100, "max": 100, "label": { "ru": "Контраст", "en": "Contrast" } },
+        { "name": "saturation", "kind": "scalar", "default": 0, "min": -100, "max": 100, "label": { "ru": "Насыщенность", "en": "Saturation" } },
+        { "name": "temperature", "kind": "scalar", "default": 0, "min": -100, "max": 100, "label": { "ru": "Температура", "en": "Temperature" } },
+        { "name": "tint", "kind": "scalar", "default": 0, "min": -100, "max": 100, "label": { "ru": "Оттенок", "en": "Tint" } },
+        { "name": "highlights", "kind": "scalar", "default": 0, "min": -100, "max": 100, "label": { "ru": "Света", "en": "Highlights" } },
+        { "name": "shadows", "kind": "scalar", "default": 0, "min": -100, "max": 100, "label": { "ru": "Тени", "en": "Shadows" } },
+        { "name": "hue", "kind": "scalar", "default": 0, "min": -180, "max": 180, "unit": "deg", "label": { "ru": "Тон", "en": "Hue" } }
+      ]
+    },
+    {
+      "type": "evolion.transition.crossfade", "typeVersion": 1, "category": "transition", "name": { "ru": "Наплыв", "en": "Crossfade" }, "prd": "FX-6",
+      "params": []
+    },
+    {
+      "type": "evolion.transition.slide", "typeVersion": 1, "category": "transition", "name": { "ru": "Сдвиг", "en": "Slide" }, "prd": "FX-6",
+      "params": [
+        { "name": "direction", "kind": "enum", "default": "left", "values": ["left", "right", "up", "down"], "animatable": false, "label": { "ru": "Направление", "en": "Direction" } }
+      ]
+    },
+    {
+      "type": "evolion.transition.zoom", "typeVersion": 1, "category": "transition", "name": { "ru": "Масштаб", "en": "Zoom" }, "prd": "FX-6",
+      "params": [
+        { "name": "amount", "kind": "scalar", "default": 0.3, "min": 0, "max": 2, "label": { "ru": "Сила", "en": "Amount" } }
+      ]
+    },
+    {
+      "type": "evolion.transition.spin", "typeVersion": 1, "category": "transition", "name": { "ru": "Вращение", "en": "Spin" }, "prd": "FX-6",
+      "params": [
+        { "name": "angle", "kind": "scalar", "default": 90, "min": -720, "max": 720, "unit": "deg", "label": { "ru": "Угол", "en": "Angle" } }
+      ]
+    }
+  ]
+}

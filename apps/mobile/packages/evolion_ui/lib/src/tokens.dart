@@ -122,10 +122,16 @@ abstract final class EvoMotion {
   static const emphasized = Curves.easeOutBack;
 }
 
-/// Type scale. Family: system (Roboto / SF Pro) until a brand typeface is
-/// licensed; all sizes are logical pixels and respect system text scaling.
+/// Type scale. Family: Inter (SIL OFL 1.1, bundled variable font, approved
+/// 2026-11-29). Sizes are logical pixels and respect system text scaling.
 abstract final class EvoType {
+  /// Use with `package: EvoType.package` when building a TextStyle by hand.
+  static const family = 'Inter';
+  static const package = 'evolion_ui';
+
   static const _base = TextStyle(
+    fontFamily: family,
+    package: package,
     color: EvoColors.textPrimary,
     height: 1.3,
     letterSpacing: 0,

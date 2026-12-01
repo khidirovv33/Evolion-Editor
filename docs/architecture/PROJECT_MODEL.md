@@ -88,6 +88,7 @@ classDiagram
 | `colorSpace` | рабочее цветовое пространство: `srgb` (Rec.709 гамма). Расширения (`rec2020-pq` и т. п.) — отдельная задача HDR | `srgb` |
 | `audioSampleRate` | частота микширования | `48000` |
 | `previewQuality` | `full` / `half` / `quarter` / `auto` | `auto` |
+| `compositing` | пространство смешивания и эффектов: `gamma` — как в Alight Motion, `linear` — линейный свет ([ADR-0007](adr/0007-color-pipeline.md)) | `gamma` |
 
 ### 3.3 Asset
 
@@ -130,6 +131,9 @@ classDiagram
 | `background` | цвет фона |
 | `layers` | Layer[]; **индекс 0 — верхний слой** (рисуется последним), как на таймлайне |
 | `markers` | Marker[] |
+
+Группы вкладываются **не глубже 32 уровней**: `layer.add` отказывает (`INVALID_OPERATION`), а загрузчик и рендер
+не читают то, что глубже (защита от переполнения стека и памяти на чужих документах).
 
 ### 4.2 Общие поля слоя
 
@@ -367,7 +371,55 @@ classDiagram
 ] }
 ```
 
+### 9.1 Точный формат операций (контракт ядра, версия шага 06)
+
+Реализованы в C++ (`engine/project/src/ops.cpp`) и в `FakeEngine` (Dart) **одинаково**; поведение закреплено
+контрактными тестами `apps/mobile/packages/engine_bridge/test/contract.dart`. Время — тики, `t`/`at`/`in`/`out` —
+в локальном времени слоя.
+
+| Операция | Поля | Обратная операция |
+|---|---|---|
+| `layer.add` | `compositionId` или `groupId`, `index`, `layer` | `layer.remove` |
+| `layer.remove` | `layerId` (отказ, если слой — родитель другого) | `layer.add` на прежнее место |
+| `layer.move` | `layerId`, `offset` | `layer.move` со старым `offset` |
+| `layer.trim` | `layerId`, `in?`, `out?` (`in < out`) | `layer.trim` со старыми значениями |
+| `prop.set` | `layerId`, `prop` (путь через точку), `value` | `prop.replace` |
+| `prop.replace` | `layerId`, `prop`, `json` (свойство целиком) | `prop.replace` |
+| `key.set` | `layerId`, `prop`, `keyId`, `t`, `v`, `interp?`, `ease?` | `prop.replace` |
+| `key.remove` | `layerId`, `prop`, `t` | `prop.replace` |
+| **`layer.split`** | `layerId`, `at` (`in < at < out`), `newIds` | `ops.batch` [`layer.remove` копии, `layer.trim` оригинала] |
+| **`layer.duplicate`** | `layerId`, `newIds`, `index?` (по умолчанию — над оригиналом) | `layer.remove` копии |
+| **`layer.reorder`** | `layerId`, `index` (в пределах того же контейнера) | `layer.reorder` на старый индекс |
+| **`layer.update`** | `layerId`, `set`: `{ name?, visible?, locked?, label?, blendMode?, parentId? }` (`parentId: null` — снять) | `layer.update` со старыми значениями (отсутствовавшие поля → `null` = удалить) |
+| **`ops.batch`** | `ops`: [операции] — применяются по порядку, атомарно | `ops.batch` из обратных в обратном порядке |
+
+**`newIds`** — объект «старый id → новый id» для **каждого** id внутри копируемого слоя (сам слой, вложенные слои
+группы, keyframes, эффекты, маски). Новые id создаёт вызывающий (UI или AI), поэтому повтор журнала детерминирован.
+Ядро отклоняет операцию, если какой-то id не сопоставлен или новый id уже занят.
+
+`layer.split`: оригинал получает `out = at`; копия (с id из `newIds`) получает `in = at` и вставляется **над**
+оригиналом. Keyframes копируются целиком (время локальное — анимация остаётся на месте, ADR-0003).
+
+`layer.update` с `locked` разрешена и для заблокированного слоя (иначе его нельзя разблокировать); остальные
+изменения заблокированного слоя (`move`, `trim`, `split`) отклоняются.
+
+### 9.2 Вычисление кадра для интерфейса
+
+`evo_project_evaluate(project, t, out_json)` / `EvoProject.evaluate(t)` — значения всех слоёв главной композиции в
+момент `t` (время композиции), в том же формате, что у тестовых векторов (`shared/project-format/vectors`):
+
+```json
+{ "t": 0, "layers": { "<layerId>": { "active": true, "local": 0, "anchor": [0,0], "position": [540,960],
+  "scale": [1,1], "rotation": 0, "opacity": 1, "world": [1,0,0,1,540,960], "color": [1,1,1,1] } } }
+```
+
+Интерфейс использует его для значений свойств в точке playhead, рамки выделения и простого каркасного
+предпросмотра до появления GPU-рендера.
+
 ## 10. Что осталось решить на шаге 03
+
+Статус на 2026-11-29: пункты 1–3 решены в [EFFECTS.md](EFFECTS.md), [ADR-0007](adr/0007-color-pipeline.md) и
+[ADR-0005](adr/0005-engine-owns-project-model.md); пункты 4–5 ждут экспериментов SP-4 и SP-8.
 
 1. Каталог эффектов: список, параметры, общий для GPU-бэкендов Metal и Vulkan/GLES.
 2. Цветовой конвейер: рабочее пространство (линейное?), HDR-исходники, LUT.

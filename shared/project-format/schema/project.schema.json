@@ -33,7 +33,12 @@
       "properties": {
         "colorSpace": { "enum": ["srgb"] },
         "audioSampleRate": { "enum": [44100, 48000, 96000] },
-        "previewQuality": { "enum": ["auto", "full", "half", "quarter"] }
+        "previewQuality": { "enum": ["auto", "full", "half", "quarter"] },
+        "compositing": {
+          "description": "Blending/effects space (ADR-0007): gamma = Alight Motion-like (default), linear = linear light",
+          "enum": ["gamma", "linear"],
+          "default": "gamma"
+        }
       }
     },
     "assets": { "type": "array", "items": { "$ref": "#/$defs/asset" } },

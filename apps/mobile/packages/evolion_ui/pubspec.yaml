@@ -19,3 +19,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - fonts/Inter-OFL.txt
+  fonts:
+    # Inter (SIL OFL 1.1, fonts/Inter-OFL.txt), variable: wght 100–900, opsz.
+    - family: Inter
+      fonts:
+        - asset: fonts/Inter-Variable.ttf

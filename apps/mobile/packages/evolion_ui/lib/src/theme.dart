@@ -9,6 +9,8 @@ abstract final class EvoTheme {
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
+      // Stock Material widgets (dialogs, snack bars, menus) use Inter too.
+      fontFamily: 'packages/${EvoType.package}/${EvoType.family}',
       colorScheme: const ColorScheme.dark(
         primary: EvoColors.accentActive,
         onPrimary: EvoColors.onAccent,
