@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 import 'api.dart';
+import 'preview_channel.dart';
 
 final class _EngineConfig extends Struct {
   @Uint32()
@@ -159,7 +160,53 @@ class _Bindings {
           .lookupFunction<
             Int32 Function(Pointer<Void>, Pointer<Pointer<Utf8>>),
             int Function(Pointer<Void>, Pointer<Pointer<Utf8>>)
-          >('evo_redo');
+          >('evo_redo'),
+      registerFont = lib
+          .lookupFunction<
+            Int32 Function(
+              Pointer<Void>,
+              Pointer<Utf8>,
+              Int32,
+              Int32,
+              Pointer<Uint8>,
+              Size,
+            ),
+            int Function(
+              Pointer<Void>,
+              Pointer<Utf8>,
+              int,
+              int,
+              Pointer<Uint8>,
+              int,
+            )
+          >('evo_engine_register_font'),
+      renderFrame = lib
+          .lookupFunction<
+            Int32 Function(
+              Pointer<Void>,
+              Int64,
+              Int32,
+              Int32,
+              Pointer<Uint8>,
+              Size,
+            ),
+            int Function(Pointer<Void>, int, int, int, Pointer<Uint8>, int)
+          >('evo_render_frame'),
+      seek = lib
+          .lookupFunction<
+            Int32 Function(Pointer<Void>, Int64, Int32),
+            int Function(Pointer<Void>, int, int)
+          >('evo_seek'),
+      playhead = lib
+          .lookupFunction<
+            Int64 Function(Pointer<Void>),
+            int Function(Pointer<Void>)
+          >('evo_playhead'),
+      previewHitTest = lib
+          .lookupFunction<
+            Int32 Function(Pointer<Void>, Float, Float, Pointer<Pointer<Utf8>>),
+            int Function(Pointer<Void>, double, double, Pointer<Pointer<Utf8>>)
+          >('evo_preview_hit_test');
 
   final int Function() apiVersion;
   final Pointer<Utf8> Function() lastError;
@@ -195,16 +242,27 @@ class _Bindings {
   final int Function(Pointer<Void>) canRedo;
   final int Function(Pointer<Void>, Pointer<Pointer<Utf8>>) undo;
   final int Function(Pointer<Void>, Pointer<Pointer<Utf8>>) redo;
+  final int Function(
+    Pointer<Void>,
+    Pointer<Utf8>,
+    int,
+    int,
+    Pointer<Uint8>,
+    int,
+  )
+  registerFont;
+  final int Function(Pointer<Void>, int, int, int, Pointer<Uint8>, int)
+  renderFrame;
+  final int Function(Pointer<Void>, int, int) seek;
+  final int Function(Pointer<Void>) playhead;
+  final int Function(Pointer<Void>, double, double, Pointer<Pointer<Utf8>>)
+  previewHitTest;
 }
 
 /// Expected C API version (EVO_API_VERSION).
 const int engineApiVersion = 1;
 
 class FfiEngine implements EvoEngine {
-  // Contract stub (ADR-0008) until the FFI render binding lands.
-  @override
-  void registerFont(String family, int weight, bool italic, Uint8List bytes) {}
-
   FfiEngine._(this._b, this._handle) {
     _port.listen(_onEvent);
     _check(_b.setDartPort(_handle, _port.sendPort.nativePort));
@@ -335,6 +393,31 @@ class FfiEngine implements EvoEngine {
   });
 
   @override
+  void registerFont(String family, int weight, bool italic, Uint8List bytes) {
+    if (bytes.isEmpty) {
+      throw EngineException(EvoStatus.invalidArgument, 'font data is empty');
+    }
+    final data = malloc<Uint8>(bytes.length);
+    try {
+      data.asTypedList(bytes.length).setAll(0, bytes);
+      using(
+        (arena) => _check(
+          _b.registerFont(
+            _handle,
+            family.toNativeUtf8(allocator: arena),
+            weight,
+            italic ? 1 : 0,
+            data,
+            bytes.length,
+          ),
+        ),
+      );
+    } finally {
+      malloc.free(data);
+    }
+  }
+
+  @override
   void dispose() {
     _b.engineDestroy(_handle);
     _port.close();
@@ -378,12 +461,60 @@ class _FfiProject implements EvoProject {
   int get revision => _b.projectRevision(_h);
 
   @override
-  // Contract stubs (ADR-0008) until the FFI render binding lands.
-  @override
-  Uint8List? renderFrame(int t, int width, int height) => null;
+  Uint8List? renderFrame(int t, int width, int height) {
+    if (width <= 0 || height <= 0) {
+      throw EngineException(EvoStatus.invalidArgument, 'bad frame size');
+    }
+    final size = width * height * 4;
+    final buffer = malloc<Uint8>(size);
+    try {
+      _e._check(_b.renderFrame(_h, t, width, height, buffer, width * 4));
+      return Uint8List.fromList(buffer.asTypedList(size));
+    } finally {
+      malloc.free(buffer);
+    }
+  }
 
+  final _previews = <ChannelPreviewSurface>{};
+
+  /// Android only: a SurfaceProducer texture the engine renders into
+  /// (preview_channel.dart). Null elsewhere. Dispose it before [close].
   @override
-  Future<PreviewSurface?> createPreview(int width, int height) async => null;
+  Future<PreviewSurface?> createPreview(int width, int height) async {
+    if (!Platform.isAndroid) return null;
+    final project = _h;
+    // Creates the engine-side preview (and keeps the shown time), so the
+    // surface Kotlin attaches right away is accepted.
+    _e._check(_b.seek(project, _b.playhead(project), 1));
+    final surface = await createChannelPreview(
+      projectAddress: project.address,
+      width: width,
+      height: height,
+      projectOpen: () => _handle != nullptr,
+      calls: PreviewEngineCalls(
+        seek: (t) => _e._check(_b.seek(_h, t, 1)),
+        hitTest: _hitTest,
+      ),
+      onDisposed: _previews.remove,
+    );
+    if (_handle == nullptr) {
+      // Closed while the texture was being created.
+      await surface.dispose();
+      return null;
+    }
+    _previews.add(surface);
+    return surface;
+  }
+
+  String? _hitTest(double x, double y) => using((arena) {
+    final out = arena<Pointer<Utf8>>();
+    final status = _b.previewHitTest(_h, x, y, out);
+    // No surface attached yet: nothing to hit.
+    if (status == EvoStatus.invalidOperation.code) return null;
+    _e._check(status);
+    final id = _e._take(out.value);
+    return id.isEmpty ? null : id;
+  });
 
   @override
   Map<String, EvaluatedLayer> evaluate(int t) => using((arena) {
@@ -449,6 +580,12 @@ class _FfiProject implements EvoProject {
   @override
   void close() {
     if (_handle == nullptr) return;
+    // Previews still open: release their textures. The engine ignores the
+    // late detach from Kotlin once the project is closed.
+    for (final p in _previews.toList()) {
+      unawaited(p.dispose());
+    }
+    _previews.clear();
     _b.projectClose(_handle);
     _handle = nullptr;
   }

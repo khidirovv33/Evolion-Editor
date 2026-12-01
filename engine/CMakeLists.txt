@@ -97,7 +97,8 @@ if(EVO_BUILD_TESTS AND NOT ANDROID)
     tests/test_animation.cpp
     tests/test_project.cpp
     tests/test_api.cpp
-    tests/test_render.cpp)
+    tests/test_render.cpp
+    tests/test_preview.cpp)
   target_include_directories(evo_tests PRIVATE tests)
   target_link_libraries(evo_tests PRIVATE evolion_engine evo_project evo_animation evo_renderer)
   target_compile_definitions(evo_tests PRIVATE
