@@ -139,6 +139,8 @@ class EditorController extends ChangeNotifier {
 
   void select(String? id) {
     if (_selectedId == id) return;
+    // A drag whose widget goes away gets no end callback: close it here.
+    endEdit();
     _selectedId = id;
     if (id == null &&
         (_panel == EditorPanel.properties ||
@@ -157,6 +159,7 @@ class EditorController extends ChangeNotifier {
 
   void openPanel(EditorPanel p) {
     if (_panel == p) return;
+    endEdit();
     _panel = p;
     notifyListeners();
   }
@@ -246,12 +249,17 @@ class EditorController extends ChangeNotifier {
       Log.warning('editor', 'operation rejected: ${e.status.name}');
       onMessage(e.message);
       return false;
+    } on TypeError catch (e) {
+      // Malformed op data (e.g. from AI) must not crash the editor.
+      Log.warning('editor', 'malformed operation: $e');
+      onMessage(e.toString());
+      return false;
     }
   }
 
   /// One transaction = one undo step.
   bool apply(String label, List<Map<String, dynamic>> ops) {
-    if (_gesture != null) return false;
+    endEdit();
     return _guard(() => project.apply(Tx(label, ops)));
   }
 

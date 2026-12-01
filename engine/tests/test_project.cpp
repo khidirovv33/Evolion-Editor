@@ -341,9 +341,12 @@ TEST("ops: layer.update rejections") {
   auto upd = [](const std::string& id, const json& set) {
     return json{{"op", "layer.update"}, {"layerId", id}, {"set", set}};
   };
-  CHECK(rejected(p, upd(L0, {{"name", ""}})));
+  CHECK(!rejected(p, upd(L0, {{"name", ""}})));  // schema allows any string
   CHECK(rejected(p, upd(L0, {{"name", 5}})));
   CHECK(rejected(p, upd(L0, {{"name", nullptr}})));
+  CHECK(rejected(p, json(42)));                       // not an object
+  CHECK(rejected(p, json{{"op", 7}}));                  // op is not a string
+  CHECK(rejected(p, json{{"op", "ops.batch"}, {"ops", json::array({42})}}));
   CHECK(rejected(p, upd(L0, {{"visible", "yes"}})));
   CHECK(rejected(p, upd(L0, {{"visible", nullptr}})));
   CHECK(rejected(p, upd(L0, {{"locked", 1}})));

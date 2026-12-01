@@ -215,7 +215,7 @@ void validateUpdate(const json& set, const json& container, const std::string& l
     const std::string& k = it.key();
     const json& v = *it;
     if (k == "name") {
-      if (!v.is_string() || v.get<std::string>().empty()) throw OpError("name must be a non-empty string");
+      if (!v.is_string()) throw OpError("name must be a string");
     } else if (k == "visible" || k == "locked") {
       if (!v.is_boolean()) throw OpError(k + " must be a boolean");
     } else if (k == "label") {
@@ -249,7 +249,10 @@ void validateUpdate(const json& set, const json& container, const std::string& l
 }  // namespace
 
 json applyOp(json& project, const json& op) {
-  const std::string name = op.at("op").get<std::string>();
+  if (!op.is_object() || !op.contains("op") || !op["op"].is_string()) {
+    throw OpError("op must be an object with a string \"op\"");
+  }
+  const std::string name = op["op"].get<std::string>();
 
   if (name == "layer.add") {
     const json& layer = op.at("layer");

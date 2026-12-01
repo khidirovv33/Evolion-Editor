@@ -153,10 +153,17 @@ Map<String, dynamic>? keyNear(
   int local,
   int tolerance,
 ) {
+  // The nearest key wins (off-frame keys can share one tolerance window).
+  Map<String, dynamic>? best;
+  var bestD = tolerance + 1;
   for (final k in keys) {
-    if (((k['t'] as int) - local).abs() <= tolerance) return k;
+    final d = ((k['t'] as int) - local).abs();
+    if (d < bestD) {
+      best = k;
+      bestD = d;
+    }
   }
-  return null;
+  return best;
 }
 
 /// Index of the key that starts the segment under [local] (its `interp`

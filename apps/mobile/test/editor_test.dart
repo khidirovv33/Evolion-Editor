@@ -447,4 +447,55 @@ void main() {
     expect(_layer(p, id)['locked'] ?? false, false);
     expect(_layer(p, id)['name'], name);
   });
+
+  testWidgets('a drag left open closes when the selection changes', (
+    tester,
+  ) async {
+    final p = await _pumpEditor(tester);
+    final id = await _addText(tester);
+    final c = _ctl(tester);
+    c.beginEdit('drag');
+    expect(c.gestureActive, isTrue);
+    c.select(null);
+    await tester.pumpAndSettle();
+    expect(c.gestureActive, isFalse);
+    expect(
+      c.apply('hide', [
+        {
+          'op': 'layer.update',
+          'layerId': id,
+          'set': {'visible': false},
+        },
+      ]),
+      isTrue,
+    );
+    expect(_layer(p, id)['visible'], false);
+  });
+
+  testWidgets('the engine itself refuses to split a locked layer', (
+    tester,
+  ) async {
+    final p = await _pumpEditor(tester);
+    final id = await _addText(tester);
+    _ctl(tester).setLocked(id, true);
+    expect(
+      () => p.apply(
+        Tx('split', [
+          {
+            'op': 'layer.split',
+            'layerId': id,
+            'at': _second,
+            'newIds': newIdsFor(_layer(p, id)),
+          },
+        ]),
+      ),
+      throwsA(
+        isA<EngineException>().having(
+          (e) => e.status,
+          'status',
+          EvoStatus.invalidOperation,
+        ),
+      ),
+    );
+  });
 }

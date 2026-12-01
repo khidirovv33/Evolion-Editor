@@ -125,7 +125,13 @@ void runContract(String name, EvoEngine Function() makeEngine) {
       project.beginGesture('перемещение');
       expect(
         () => project.beginGesture('второй'),
-        throwsA(isA<EngineException>()),
+        throwsA(
+          isA<EngineException>().having(
+            (e) => e.status,
+            'status',
+            EvoStatus.busy,
+          ),
+        ),
       );
       for (var i = 1; i <= 10; i++) {
         project.gestureApply({
@@ -401,6 +407,37 @@ void runContract(String name, EvoEngine Function() makeEngine) {
       });
     });
 
+    test('layer.update: an empty name is valid (schema) and undoes', () {
+      setUpTwoLayers();
+      applyUndoRedo([
+        {
+          'op': 'layer.update',
+          'layerId': _layerId,
+          'set': {'name': ''},
+        },
+      ]);
+      project.apply(
+        Tx('пустое имя', [
+          {
+            'op': 'layer.update',
+            'layerId': _layerId,
+            'set': {'name': ''},
+          },
+        ]),
+      );
+      project.apply(
+        Tx('новое имя', [
+          {
+            'op': 'layer.update',
+            'layerId': _layerId,
+            'set': {'name': 'Имя'},
+          },
+        ]),
+      );
+      expect(project.undo(), 'новое имя');
+      expect(project.canUndo, isTrue);
+    });
+
     test('layer.update: sets fields, undo restores and removes added ones', () {
       setUpTwoLayers();
       final inverse = applyUndoRedo([
@@ -458,7 +495,6 @@ void runContract(String name, EvoEngine Function() makeEngine) {
         'set': set,
       };
       for (final set in <Map<String, dynamic>>[
-        {'name': ''},
         {'name': 3},
         {'name': null},
         {'visible': 'yes'},
@@ -527,6 +563,18 @@ void runContract(String name, EvoEngine Function() makeEngine) {
         ],
       });
       expectRejected({'op': 'ops.batch', 'ops': 'x'});
+      expectRejected({
+        'op': 'ops.batch',
+        'ops': [
+          {
+            'op': 'layer.update',
+            'layerId': _layerId,
+            'set': {'visible': false},
+          },
+          42,
+        ],
+      });
+      expectRejected({'op': 42});
     });
 
     test('events: projectChanged after apply', () async {

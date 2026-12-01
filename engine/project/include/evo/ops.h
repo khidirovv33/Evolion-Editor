@@ -21,6 +21,12 @@ struct OpError : std::runtime_error {
   using std::runtime_error::runtime_error;
 };
 
+/// The operation is valid but conflicts with current state (EVO_ERR_BUSY),
+/// e.g. a gesture is already open.
+struct BusyError : OpError {
+  using OpError::OpError;
+};
+
 /// Applies one operation and returns its inverse.
 ///
 /// Supported operations:

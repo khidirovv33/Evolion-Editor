@@ -262,8 +262,8 @@ class _FakeProject implements EvoProject {
     if (!canUndo) {
       throw EngineException(EvoStatus.invalidOperation, 'nothing to undo');
     }
+    _applyAll(_undo.last.inverse);
     final step = _undo.removeLast();
-    _applyAll(step.inverse);
     _revision++;
     _redo.add(step);
     _changed('undo: ${step.label}');
@@ -275,8 +275,8 @@ class _FakeProject implements EvoProject {
     if (!canRedo) {
       throw EngineException(EvoStatus.invalidOperation, 'nothing to redo');
     }
-    final step = _redo.removeLast();
-    step.inverse = _applyAll(step.tx);
+    final inverse = _applyAll(_redo.last.tx);
+    final step = _redo.removeLast()..inverse = inverse;
     _revision++;
     _undo.add(step);
     _changed('redo: ${step.label}');
@@ -499,9 +499,7 @@ class _Ops {
       final k = e.key, v = e.value;
       switch (k) {
         case 'name':
-          if (v is! String || v.isEmpty) {
-            _fail('name must be a non-empty string');
-          }
+          if (v is! String) _fail('name must be a string');
         case 'visible' || 'locked':
           if (v is! bool) _fail('$k must be a boolean');
         case 'label':
@@ -536,7 +534,8 @@ class _Ops {
   }
 
   Map<String, dynamic> apply(Map<String, dynamic> op) {
-    final name = op['op'] as String?;
+    final name = op['op'];
+    if (name is! String) _fail('op must be an object with a string "op"');
     switch (name) {
       case 'layer.add':
         final layer = op['layer'] as Map<String, dynamic>;

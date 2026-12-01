@@ -20,9 +20,10 @@ json Project::apply(const json& tx) {
 
 std::string Project::undo() {
   if (!canUndo()) throw OpError("nothing to undo");
+  // Apply first: if it is rejected the step stays on the stack.
+  store_.apply(undo_.back().inverse);
   Step step = std::move(undo_.back());
   undo_.pop_back();
-  store_.apply(step.inverse);
   const std::string label = step.label;
   push(redo_, std::move(step));
   return label;
@@ -30,9 +31,10 @@ std::string Project::undo() {
 
 std::string Project::redo() {
   if (!canRedo()) throw OpError("nothing to redo");
+  json inverse = store_.apply(redo_.back().tx);
   Step step = std::move(redo_.back());
   redo_.pop_back();
-  step.inverse = store_.apply(step.tx);
+  step.inverse = std::move(inverse);
   step.inverse["label"] = step.label;
   const std::string label = step.label;
   push(undo_, std::move(step));
@@ -40,7 +42,7 @@ std::string Project::redo() {
 }
 
 void Project::beginGesture(const std::string& label) {
-  if (gesture_) throw OpError("a gesture is already in progress");
+  if (gesture_) throw BusyError("a gesture is already in progress");
   gesture_ = Gesture{label, json::array(), {}};
 }
 

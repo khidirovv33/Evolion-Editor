@@ -82,6 +82,8 @@ evo_status guard(F&& body) {
   try {
     gLastError.clear();
     return body();
+  } catch (const evo::BusyError& e) {
+    return fail(EVO_ERR_BUSY, e.what());
   } catch (const evo::OpError& e) {
     return fail(EVO_ERR_INVALID_OPERATION, e.what());
   } catch (const json::parse_error& e) {

@@ -78,3 +78,4 @@ node_modules/
 # C++ build dirs
 engine/build*/
 prototypes/spikes/*/build*/
+test-work/
