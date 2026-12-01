@@ -1,5 +1,6 @@
 import 'package:engine_bridge/engine_bridge.dart';
 import 'package:evolion/app/app.dart';
+import 'package:evolion/features/editor/timeline_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -48,19 +49,36 @@ void main() {
     expect(find.text('Проект 1'), findsOneWidget);
     expect(find.text('Пока нет слоёв. Нажмите «Добавить».'), findsOneWidget);
 
+    List<String> layerNames() => [
+      for (final r
+          in (tester
+                      .widget<CustomPaint>(
+                        find.descendant(
+                          of: find.byKey(const ValueKey('timeline')),
+                          matching: find.byType(CustomPaint),
+                        ),
+                      )
+                      .painter!
+                  as TimelinePainter)
+              .rows)
+        r.name,
+    ];
+
     await tester.tap(find.text('Добавить'));
     await tester.pumpAndSettle();
-    expect(find.text('Текст 1'), findsOneWidget);
+    await tester.tap(find.text('Текст'));
+    await tester.pumpAndSettle();
+    expect(layerNames(), ['Текст 1']);
 
     await tester.tap(find.byTooltip('Отменить'));
     await tester.pump();
     expect(find.text('Отменено: добавление текста'), findsOneWidget);
     await tester.pumpAndSettle();
-    expect(find.text('Текст 1'), findsNothing);
+    expect(layerNames(), isEmpty);
 
     await tester.tap(find.byTooltip('Повторить'));
     await tester.pumpAndSettle();
-    expect(find.text('Текст 1'), findsOneWidget);
+    expect(layerNames(), ['Текст 1']);
 
     await tester.tap(find.byTooltip('Назад'));
     await tester.pumpAndSettle();

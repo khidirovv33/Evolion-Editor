@@ -177,4 +177,222 @@ class L10nRu extends L10n {
   String durationMeta(String duration, String resolution, String fps) {
     return '$duration · $resolution · $fps fps';
   }
+
+  @override
+  String get addTextTile => 'Текст';
+
+  @override
+  String get addRect => 'Прямоугольник';
+
+  @override
+  String get addEllipse => 'Эллипс';
+
+  @override
+  String get addStar => 'Звезда';
+
+  @override
+  String get addSolid => 'Заливка';
+
+  @override
+  String get addLayerRow => 'Слой';
+
+  @override
+  String shapeLayerName(int n) {
+    return 'Фигура $n';
+  }
+
+  @override
+  String solidLayerName(int n) {
+    return 'Заливка $n';
+  }
+
+  @override
+  String get addShapeLabel => 'добавление фигуры';
+
+  @override
+  String get addSolidLabel => 'добавление заливки';
+
+  @override
+  String get duplicateLayerLabel => 'дублирование слоя';
+
+  @override
+  String get splitLayerLabel => 'разрезание слоя';
+
+  @override
+  String get renameLayerLabel => 'переименование слоя';
+
+  @override
+  String get visibilityLabel => 'видимость слоя';
+
+  @override
+  String get lockLabel => 'блокировка слоя';
+
+  @override
+  String get moveLayerLabel => 'перемещение слоя';
+
+  @override
+  String get trimLayerLabel => 'обрезка слоя';
+
+  @override
+  String get transformLabel => 'трансформация';
+
+  @override
+  String changePropertyLabel(String name) {
+    return 'изменение «$name»';
+  }
+
+  @override
+  String get addKeyLabel => 'добавление keyframe';
+
+  @override
+  String get removeKeyLabel => 'удаление keyframe';
+
+  @override
+  String get interpLabel => 'интерполяция';
+
+  @override
+  String get curveLabel => 'кривая';
+
+  @override
+  String get panelAdd => 'Добавить слой';
+
+  @override
+  String get panelProperties => 'Свойства';
+
+  @override
+  String get panelAnimation => 'Анимация';
+
+  @override
+  String get panelCurve => 'Кривая';
+
+  @override
+  String get propPosition => 'Позиция';
+
+  @override
+  String get propPositionX => 'Позиция X';
+
+  @override
+  String get propPositionY => 'Позиция Y';
+
+  @override
+  String get propScale => 'Масштаб';
+
+  @override
+  String get propRotation => 'Поворот';
+
+  @override
+  String get propOpacity => 'Прозрачность';
+
+  @override
+  String get propAnchor => 'Точка привязки';
+
+  @override
+  String get propTextSize => 'Размер текста';
+
+  @override
+  String get propColor => 'Цвет';
+
+  @override
+  String get interpHold => 'Hold';
+
+  @override
+  String get interpLinear => 'Линейно';
+
+  @override
+  String get interpEaseIn => 'Ease in';
+
+  @override
+  String get interpEaseOut => 'Ease out';
+
+  @override
+  String get interpEaseInOut => 'Ease in-out';
+
+  @override
+  String get interpCurve => 'Кривая';
+
+  @override
+  String get presetBack => 'Back';
+
+  @override
+  String get presetOvershoot => 'Overshoot';
+
+  @override
+  String get noAnimatedProps =>
+      'Нет анимированных свойств. Нажмите ◆ у свойства в «Свойствах».';
+
+  @override
+  String get curveNeedsTwoKeys => 'Для кривой нужны два keyframe.';
+
+  @override
+  String get prevKey => 'Предыдущий keyframe';
+
+  @override
+  String get nextKey => 'Следующий keyframe';
+
+  @override
+  String keyCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count keyframes',
+      few: '$count keyframe',
+      one: '$count keyframe',
+      zero: 'Нет keyframes',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get toStart => 'В начало';
+
+  @override
+  String get prevFrame => 'Кадр назад';
+
+  @override
+  String get play => 'Воспроизвести';
+
+  @override
+  String get pause => 'Пауза';
+
+  @override
+  String get nextFrame => 'Кадр вперёд';
+
+  @override
+  String get toEnd => 'В конец';
+
+  @override
+  String get snapOn => 'Привязка включена';
+
+  @override
+  String get snapOff => 'Привязка выключена';
+
+  @override
+  String get zoomIn => 'Увеличить масштаб';
+
+  @override
+  String get zoomOut => 'Уменьшить масштаб';
+
+  @override
+  String get toolSplit => 'Разрезать';
+
+  @override
+  String get toolDuplicate => 'Дублировать';
+
+  @override
+  String get toolRename => 'Переименовать';
+
+  @override
+  String get deselect => 'Снять выделение';
+
+  @override
+  String get renameTitle => 'Переименовать слой';
+
+  @override
+  String get done => 'Готово';
+
+  @override
+  String get layerLocked => 'Слой заблокирован';
+
+  @override
+  String get splitOutside => 'Playhead вне слоя: разрезать нельзя';
 }

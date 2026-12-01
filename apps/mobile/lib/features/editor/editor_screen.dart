@@ -1,310 +1,430 @@
-import 'dart:async';
-import 'dart:math';
-
 import 'package:engine_bridge/engine_bridge.dart';
 import 'package:evolion_ui/evolion_ui.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/engine_scope.dart';
 import '../../app/format.dart';
-import '../../app/log.dart';
 import '../../l10n/app_localizations.dart';
+import 'editor_controller.dart';
+import 'panels.dart';
+import 'preview_view.dart';
+import 'timeline_view.dart';
 
-/// Editor shell (SCREENS.md §2.5). Step 05: real engine for project state,
-/// transactions and undo/redo; preview, timeline drawing and tools arrive in
-/// step 06 (the UX prototype in prototypes/ux_editor shows the target).
+/// Editor (SCREENS.md §2.5): wireframe preview, transport, timeline, panels
+/// and layer tools. Every change is an engine operation (PROJECT_MODEL §9).
 class EditorScreen extends StatefulWidget {
   const EditorScreen({super.key, required this.project});
   final EvoProject project;
 
   @override
-  State<EditorScreen> createState() => _EditorScreenState();
+  State<EditorScreen> createState() => EditorScreenState();
 }
 
-class _EditorScreenState extends State<EditorScreen> {
-  late Map<String, dynamic> _doc = widget.project.document();
-  StreamSubscription<EngineEvent>? _sub;
-  int _tab = 0;
+class EditorScreenState extends State<EditorScreen>
+    with SingleTickerProviderStateMixin {
+  EditorController? _c;
+  late final Ticker _ticker = createTicker(_tick);
+  Duration _last = Duration.zero;
 
-  EvoProject get _project => widget.project;
-
-  Map<String, dynamic> get _comp {
-    final id = _doc['mainCompositionId'];
-    return (_doc['compositions'] as List)
-        .cast<Map<String, dynamic>>()
-        .firstWhere((c) => c['id'] == id);
-  }
-
-  List<Map<String, dynamic>> get _layers =>
-      (_comp['layers'] as List).cast<Map<String, dynamic>>();
+  /// The editor state (exposed for widget tests).
+  EditorController get controller => _c!;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _sub ??= EngineScope.of(context).engine.events
-        .where((e) => e.type == EngineEventType.projectChanged)
-        .listen((_) => _refresh());
+    _c ??= EditorController(
+      project: widget.project,
+      events: EngineScope.of(context).engine.events,
+      onMessage: _toast,
+    )..addListener(_onChange);
+    _c!.l10n = L10n.of(context);
+  }
+
+  void _onChange() {
+    if (!mounted) return;
+    final playing = controller.playing;
+    if (playing && !_ticker.isActive) {
+      _last = Duration.zero;
+      _ticker.start();
+    } else if (!playing && _ticker.isActive) {
+      _ticker.stop();
+    }
+    setState(() {});
+  }
+
+  void _tick(Duration elapsed) {
+    final dt = elapsed - _last;
+    _last = elapsed;
+    controller.advance(dt);
   }
 
   @override
   void dispose() {
-    _sub?.cancel();
+    _ticker.dispose();
+    _c?.removeListener(_onChange);
+    _c?.dispose();
     super.dispose();
   }
 
-  void _refresh() {
+  void _toast(String text) {
     if (!mounted) return;
-    setState(() => _doc = _project.document());
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+          duration: const Duration(milliseconds: 1400),
+        ),
+      );
   }
 
-  void _toast(String text) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(text),
-        duration: const Duration(milliseconds: 1400),
-      ),
-    );
-
-  void _run(void Function() action) {
-    try {
-      action();
-    } on EngineException catch (e) {
-      Log.warning('editor', 'operation rejected: ${e.status.name}');
-      _toast(e.message);
-    }
+  void _undo() {
+    final label = controller.undo();
+    if (label.isNotEmpty) _toast(L10n.of(context).undone(label));
   }
 
-  String _newId() {
-    const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-    final r = Random.secure();
-    final time = DateTime.now().millisecondsSinceEpoch;
-    var t = time;
-    final head = List.filled(10, '0');
-    for (var i = 9; i >= 0; i--) {
-      head[i] = alphabet[t & 31];
-      t >>= 5;
-    }
-    return head.join() +
-        List.generate(16, (_) => alphabet[r.nextInt(32)]).join();
+  void _redo() {
+    final label = controller.redo();
+    if (label.isNotEmpty) _toast(L10n.of(context).redone(label));
   }
 
-  void _addText() {
+  Future<void> _rename() async {
+    final r = controller.selected;
+    if (r == null) return;
     final l = L10n.of(context);
-    final n = _layers.where((x) => x['kind'] == 'text').length + 1;
-    final w = _comp['width'] as int, h = _comp['height'] as int;
-    _run(
-      () => _project.apply(
-        Tx(l.addTextLabel, [
-          {
-            'op': 'layer.add',
-            'compositionId': _comp['id'],
-            'index': 0,
-            'layer': {
-              'id': _newId(),
-              'kind': 'text',
-              'name': l.textLayerName(n),
-              'visible': true,
-              'locked': false,
-              'time': {'offset': 0, 'in': 0, 'out': 3 * ticksPerSecond},
-              'transform': {
-                'anchor': {
-                  'value': [0, 0],
-                },
-                'position': {
-                  'value': [w / 2, h / 2],
-                },
-                'scale': {
-                  'value': [1, 1],
-                },
-                'rotation': {'value': 0},
-                'opacity': {'value': 1},
-              },
-              'text': {
-                'content': {'value': 'EVOLION'},
-                'font': {'family': 'Inter', 'weight': 700, 'italic': false},
-                'size': {'value': 140 * w / 1080},
-                'color': {
-                  'value': [0.949, 0.961, 0.961, 1],
-                },
-                'align': 'center',
-              },
-            },
-          },
-        ]),
+    final text = TextEditingController(text: r.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: EvoColors.surfaceRaised,
+        title: Text(l.renameTitle, style: EvoType.title),
+        content: EvoTextField(controller: text, autofocus: true),
+        actions: [
+          EvoButton(
+            label: l.cancel,
+            variant: EvoButtonVariant.ghost,
+            size: EvoButtonSize.small,
+            onPressed: () => Navigator.pop(context),
+          ),
+          EvoButton(
+            label: l.done,
+            size: EvoButtonSize.small,
+            onPressed: () => Navigator.pop(context, text.text),
+          ),
+        ],
       ),
     );
+    text.dispose();
+    if (name != null) controller.rename(r.id, name);
   }
-
-  void _deleteLayer(String id) => _run(
-    () => _project.apply(
-      Tx(L10n.of(context).deleteLayerLabel, [
-        {'op': 'layer.remove', 'layerId': id},
-      ]),
-    ),
-  );
-
-  void _undo() => _run(() => _toast(L10n.of(context).undone(_project.undo())));
-  void _redo() => _run(() => _toast(L10n.of(context).redone(_project.redo())));
 
   @override
   Widget build(BuildContext context) {
+    final c = controller;
     final l = L10n.of(context);
-    final fps = FrameRate.fromJson(_comp['frameRate'] as Map<String, dynamic>);
-    final w = _comp['width'] as int, h = _comp['height'] as int;
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            SizedBox(
-              height: EvoSize.topBar,
-              child: Row(
-                children: [
-                  EvoIconButton(
-                    icon: Icons.arrow_back_ios_new,
-                    size: 20,
-                    tooltip: l.back,
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  EvoIconButton(
-                    icon: Icons.undo,
-                    tooltip: l.undo,
-                    onPressed: _project.canUndo ? _undo : null,
-                  ),
-                  EvoIconButton(
-                    icon: Icons.redo,
-                    tooltip: l.redo,
-                    onPressed: _project.canRedo ? _redo : null,
-                  ),
-                  Expanded(
-                    child: Text(
-                      _doc['meta']['name'] as String,
-                      style: EvoType.heading,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: EvoSpace.s),
-                    child: EvoButton(
-                      label: l.export,
-                      icon: Icons.ios_share,
-                      size: EvoButtonSize.small,
-                      onPressed: () => _toast(l.featureLater),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _topBar(c, l),
             Expanded(
               flex: 40,
               child: Container(
                 color: Colors.black,
                 padding: const EdgeInsets.all(EvoSpace.s),
-                child: Center(
-                  child: AspectRatio(
-                    aspectRatio: w / h,
-                    child: Container(
-                      color: EvoColors.graphite,
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.all(EvoSpace.l),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const EvoLogo(size: 28, showWordmark: false),
-                          const SizedBox(height: EvoSpace.s),
-                          Text(l.previewComingTitle, style: EvoType.heading),
-                          const SizedBox(height: EvoSpace.xs),
-                          Text(
-                            l.previewComingBody,
-                            style: EvoType.caption,
-                            textAlign: TextAlign.center,
+                child: PreviewView(
+                  key: const ValueKey('preview'),
+                  controller: c,
+                ),
+              ),
+            ),
+            _transport(c, l),
+            Expanded(
+              flex: 40,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: Column(
+                      children: [
+                        _timelineBar(c, l),
+                        Expanded(
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                child: TimelineView(
+                                  key: const ValueKey('timeline'),
+                                  controller: c,
+                                ),
+                              ),
+                              if (c.rows.isEmpty)
+                                Positioned(
+                                  left: TimelineGeometry.headerW,
+                                  right: 0,
+                                  top: TimelineGeometry.rulerH,
+                                  height: TimelineGeometry.rowH * 2,
+                                  child: IgnorePointer(
+                                    child: Center(
+                                      child: Text(
+                                        l.noLayers,
+                                        style: EvoType.caption,
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
+                  if (c.panel != EditorPanel.none)
+                    Positioned.fill(child: EditorPanelHost(controller: c)),
+                ],
               ),
             ),
-            Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: EvoSpace.l),
-              alignment: Alignment.centerLeft,
-              child: Text(
-                '${formatTimecode(0, fps)}  /  ${formatTimecode(_comp['duration'] as int, fps)}',
-                style: EvoType.timecode,
-              ),
-            ),
-            const Divider(),
-            Expanded(
-              flex: 34,
-              child: _layers.isEmpty
-                  ? Center(child: Text(l.noLayers, style: EvoType.caption))
-                  : ListView.builder(
-                      itemCount: _layers.length,
-                      itemBuilder: (context, i) {
-                        final layer = _layers[i];
-                        return ListTile(
-                          dense: true,
-                          leading: Icon(
-                            _iconFor(layer['kind'] as String),
-                            color: EvoColors.textSecondary,
-                          ),
-                          title: Text(
-                            layer['name'] as String,
-                            style: EvoType.label,
-                          ),
-                          trailing: EvoIconButton(
-                            icon: Icons.delete_outline,
-                            tooltip: l.delete,
-                            onPressed: () =>
-                                _deleteLayer(layer['id'] as String),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-            EvoBottomTabs(
-              items: [
-                EvoTabItem(icon: Icons.add_box_outlined, label: l.tabAdd),
-                EvoTabItem(icon: Icons.content_cut, label: l.tabEdit),
-                EvoTabItem(icon: Icons.gesture, label: l.tabMotion),
-                EvoTabItem(
-                  icon: Icons.auto_awesome_outlined,
-                  label: l.tabEffects,
-                ),
-                EvoTabItem(icon: Icons.music_note_outlined, label: l.tabAudio),
-                EvoTabItem(
-                  icon: Icons.palette_outlined,
-                  label: l.tabColor,
-                  badge: 'P2',
-                ),
-              ],
-              selected: _tab,
-              onSelected: (i) {
-                setState(() => _tab = i);
-                if (i == 0) {
-                  _addText();
-                } else {
-                  _toast(l.featureLater);
-                }
-              },
-            ),
+            _bottomBar(c, l),
           ],
         ),
       ),
     );
   }
 
-  static IconData _iconFor(String kind) => switch (kind) {
-    'video' => Icons.movie_outlined,
-    'image' => Icons.image_outlined,
-    'audio' => Icons.music_note_outlined,
-    'text' => Icons.title,
-    'shape' => Icons.category_outlined,
-    'group' => Icons.folder_outlined,
-    _ => Icons.layers_outlined,
-  };
+  Widget _topBar(EditorController c, L10n l) {
+    final p = widget.project;
+    final idle = !c.gestureActive;
+    return SizedBox(
+      height: EvoSize.topBar,
+      child: Row(
+        children: [
+          EvoIconButton(
+            icon: Icons.arrow_back_ios_new,
+            size: 20,
+            tooltip: l.back,
+            onPressed: () => Navigator.pop(context),
+          ),
+          EvoIconButton(
+            icon: Icons.undo,
+            tooltip: l.undo,
+            onPressed: idle && p.canUndo ? _undo : null,
+          ),
+          EvoIconButton(
+            icon: Icons.redo,
+            tooltip: l.redo,
+            onPressed: idle && p.canRedo ? _redo : null,
+          ),
+          Expanded(
+            child: Text(
+              c.doc['meta']['name'] as String,
+              style: EvoType.heading,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: EvoSpace.s),
+            child: EvoButton(
+              label: l.export,
+              icon: Icons.ios_share,
+              size: EvoButtonSize.small,
+              onPressed: () => _toast(l.featureLater),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _transport(EditorController c, L10n l) {
+    final fps = c.frameRate;
+    return Container(
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: EvoSpace.m),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${formatTimecode(c.playhead, fps)} / ${formatTimecode(c.duration, fps)}',
+              style: EvoType.timecode.copyWith(fontSize: 12),
+              maxLines: 1,
+              overflow: TextOverflow.fade,
+              softWrap: false,
+            ),
+          ),
+          EvoIconButton(
+            icon: Icons.skip_previous,
+            tooltip: l.toStart,
+            onPressed: () => c.seek(0),
+          ),
+          EvoIconButton(
+            icon: Icons.chevron_left,
+            tooltip: l.prevFrame,
+            onPressed: () => c.stepFrames(-1),
+          ),
+          EvoIconButton(
+            icon: c.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            tooltip: c.playing ? l.pause : l.play,
+            onPressed: () => c.setPlaying(!c.playing),
+          ),
+          EvoIconButton(
+            icon: Icons.chevron_right,
+            tooltip: l.nextFrame,
+            onPressed: () => c.stepFrames(1),
+          ),
+          EvoIconButton(
+            icon: Icons.skip_next,
+            tooltip: l.toEnd,
+            onPressed: () => c.seek(c.duration),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _timelineBar(EditorController c, L10n l) {
+    final sel = c.selected;
+    return Container(
+      height: 40,
+      decoration: const BoxDecoration(
+        color: EvoColors.surface,
+        border: Border(
+          top: BorderSide(color: EvoColors.borderSubtle),
+          bottom: BorderSide(color: EvoColors.borderSubtle),
+        ),
+      ),
+      child: Row(
+        children: [
+          EvoIconButton(
+            icon: Icons.u_turn_left,
+            size: 20,
+            active: c.snapping,
+            tooltip: c.snapping ? l.snapOn : l.snapOff,
+            onPressed: c.toggleSnapping,
+          ),
+          if (sel != null) ...[
+            EvoIconButton(
+              icon: Icons.keyboard_arrow_left,
+              size: 20,
+              tooltip: l.prevKey,
+              onPressed: () => c.jumpKey(-1),
+            ),
+            EvoIconButton(
+              icon: Icons.diamond_outlined,
+              size: 18,
+              tooltip: l.panelAnimation,
+              onPressed: () => c.openPanel(EditorPanel.animation),
+            ),
+            EvoIconButton(
+              icon: Icons.keyboard_arrow_right,
+              size: 20,
+              tooltip: l.nextKey,
+              onPressed: () => c.jumpKey(1),
+            ),
+          ],
+          const Spacer(),
+          EvoIconButton(
+            icon: Icons.remove,
+            size: 20,
+            tooltip: l.zoomOut,
+            onPressed: () => c.zoom(1 / 1.5),
+          ),
+          EvoIconButton(
+            icon: Icons.add,
+            size: 20,
+            tooltip: l.zoomIn,
+            onPressed: () => c.zoom(1.5),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bottomBar(EditorController c, L10n l) {
+    final sel = c.selected;
+    if (sel == null) {
+      return EvoBottomTabs(
+        items: [
+          EvoTabItem(icon: Icons.add_box_outlined, label: l.tabAdd),
+          EvoTabItem(icon: Icons.content_cut, label: l.tabEdit),
+          EvoTabItem(icon: Icons.gesture, label: l.tabMotion),
+          EvoTabItem(icon: Icons.auto_awesome_outlined, label: l.tabEffects),
+          EvoTabItem(icon: Icons.music_note_outlined, label: l.tabAudio),
+          EvoTabItem(
+            icon: Icons.palette_outlined,
+            label: l.tabColor,
+            badge: 'P2',
+          ),
+        ],
+        selected: c.panel == EditorPanel.add ? 0 : null,
+        onSelected: (i) {
+          if (i == 0) {
+            c.openPanel(
+              c.panel == EditorPanel.add ? EditorPanel.none : EditorPanel.add,
+            );
+          } else {
+            _toast(l.featureLater);
+          }
+        },
+      );
+    }
+    final tools = <(EvoTabItem, VoidCallback, EditorPanel?)>[
+      (
+        EvoTabItem(icon: Icons.open_with, label: l.panelProperties),
+        () => c.openPanel(EditorPanel.properties),
+        EditorPanel.properties,
+      ),
+      (
+        EvoTabItem(icon: Icons.diamond_outlined, label: l.panelAnimation),
+        () => c.openPanel(EditorPanel.animation),
+        EditorPanel.animation,
+      ),
+      (
+        EvoTabItem(icon: Icons.content_cut, label: l.toolSplit),
+        c.splitSelected,
+        null,
+      ),
+      (
+        EvoTabItem(icon: Icons.copy_all_outlined, label: l.toolDuplicate),
+        c.duplicateSelected,
+        null,
+      ),
+      (
+        EvoTabItem(icon: Icons.edit_outlined, label: l.toolRename),
+        _rename,
+        null,
+      ),
+      (
+        EvoTabItem(icon: Icons.delete_outline, label: l.delete),
+        c.deleteSelected,
+        null,
+      ),
+    ];
+    var active = tools.indexWhere((t) => t.$3 == c.panel);
+    if (c.panel == EditorPanel.curve) active = 1;
+    return Row(
+      children: [
+        Container(
+          height: EvoSize.bottomBar,
+          decoration: const BoxDecoration(
+            color: EvoColors.background,
+            border: Border(top: BorderSide(color: EvoColors.borderSubtle)),
+          ),
+          child: EvoIconButton(
+            icon: Icons.close,
+            tooltip: l.deselect,
+            onPressed: () => c.select(null),
+          ),
+        ),
+        Expanded(
+          child: EvoBottomTabs(
+            items: [for (final t in tools) t.$1],
+            selected: active < 0 ? null : active,
+            onSelected: (i) => tools[i].$2(),
+          ),
+        ),
+      ],
+    );
+  }
 }
