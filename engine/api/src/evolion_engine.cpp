@@ -317,6 +317,10 @@ EVO_API evo_status evo_project_get_json(const evo_project* project, const char* 
   });
 }
 
+EVO_API evo_status evo_project_evaluate(const evo_project*, evo_ticks, char**) {
+  return notImplemented("evo_project_evaluate");  // agent 2 (docs/TEAM.md)
+}
+
 EVO_API evo_status evo_list_projects(evo_engine* engine, char** out_json) {
   if (!engine || !out_json) return fail(EVO_ERR_INVALID_ARGUMENT, "engine and out_json are required");
   return guard([&] {

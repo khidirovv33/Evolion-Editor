@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'api.dart';
+import 'fake_evaluator.dart';
 
 class FakeEngine implements EvoEngine {
   final _projects = <String, _FakeProject>{};
@@ -161,6 +162,9 @@ class _FakeProject implements EvoProject {
 
   @override
   int get revision => _revision;
+
+  @override
+  Map<String, EvaluatedLayer> evaluate(int t) => evaluateDocument(doc, t);
 
   void _changed(String label) => _engine._emit(EngineEventType.projectChanged, {
     'revision': _revision,

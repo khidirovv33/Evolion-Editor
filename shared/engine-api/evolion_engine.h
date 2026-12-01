@@ -114,6 +114,10 @@ EVO_API int64_t evo_project_revision(const evo_project* project);
 /* JSON of one object (layer, asset, composition, marker…) or of the whole project when object_id is NULL. */
 EVO_API evo_status evo_project_get_json(const evo_project* project, const char* object_id, char** out_json);
 
+/* Evaluates every layer of the main composition at composition time t (PROJECT_MODEL §9.2):
+ * {"t":t,"layers":{"<id>":{"active","local","anchor","position","scale","rotation","opacity","world","color"?}}} */
+EVO_API evo_status evo_project_evaluate(const evo_project* project, evo_ticks t, char** out_json);
+
 /* Lists projects in projects_dir: [{"path","name","modifiedAt","duration","width","height","fps"}]. */
 EVO_API evo_status evo_list_projects(evo_engine* engine, char** out_json);
 

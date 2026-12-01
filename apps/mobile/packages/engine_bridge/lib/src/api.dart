@@ -142,6 +142,51 @@ class Tx {
   Map<String, dynamic> toJson() => {'label': label, 'ops': ops};
 }
 
+/// Values of one layer at a composition time (PROJECT_MODEL §9.2).
+class EvaluatedLayer {
+  const EvaluatedLayer({
+    required this.active,
+    required this.local,
+    required this.anchor,
+    required this.position,
+    required this.scale,
+    required this.rotation,
+    required this.opacity,
+    required this.world,
+    this.color,
+  });
+
+  /// Visible at this time (inside in/out, visible, all parent groups active).
+  final bool active;
+
+  /// Layer-local time in ticks.
+  final int local;
+  final List<double> anchor, position, scale;
+  final double rotation, opacity;
+
+  /// Affine [a, b, c, d, e, f]: x' = a·x + c·y + e, y' = b·x + d·y + f.
+  final List<double> world;
+
+  /// RGBA for text and solid layers.
+  final List<double>? color;
+
+  static List<double> _nums(Object? v) => [
+    for (final x in v! as List) (x as num).toDouble(),
+  ];
+
+  static EvaluatedLayer fromJson(Map<String, dynamic> j) => EvaluatedLayer(
+    active: j['active'] as bool,
+    local: (j['local'] as num).toInt(),
+    anchor: _nums(j['anchor']),
+    position: _nums(j['position']),
+    scale: _nums(j['scale']),
+    rotation: (j['rotation'] as num).toDouble(),
+    opacity: (j['opacity'] as num).toDouble(),
+    world: _nums(j['world']),
+    color: j['color'] == null ? null : _nums(j['color']),
+  );
+}
+
 abstract interface class EvoEngine {
   List<ProjectSummary> listProjects();
   EvoProject createProject(ProjectSettings settings);
@@ -161,6 +206,10 @@ abstract interface class EvoProject {
   Map<String, dynamic> object(String id);
 
   int get revision;
+
+  /// Evaluates every layer of the main composition at composition time [t]
+  /// (ticks). Keys are layer ids, including layers nested in groups.
+  Map<String, EvaluatedLayer> evaluate(int t);
 
   /// Applies a transaction atomically; returns its inverse.
   /// Throws [EngineException] and leaves the project unchanged on failure.

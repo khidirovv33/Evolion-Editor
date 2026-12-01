@@ -366,6 +366,12 @@ class _FfiProject implements EvoProject {
   int get revision => _b.projectRevision(_h);
 
   @override
+  Map<String, EvaluatedLayer> evaluate(int t) => throw EngineException(
+    EvoStatus.internal,
+    'not implemented yet: evaluate (agent 2, docs/TEAM.md)',
+  );
+
+  @override
   Map<String, dynamic> apply(Tx tx) => using((arena) {
     final out = arena<Pointer<Utf8>>();
     _e._check(
