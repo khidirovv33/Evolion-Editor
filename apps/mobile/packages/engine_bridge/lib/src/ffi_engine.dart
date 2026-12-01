@@ -105,6 +105,11 @@ class _Bindings {
             ),
             int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Pointer<Utf8>>)
           >('evo_project_get_json'),
+      projectEvaluate = lib
+          .lookupFunction<
+            Int32 Function(Pointer<Void>, Int64, Pointer<Pointer<Utf8>>),
+            int Function(Pointer<Void>, int, Pointer<Pointer<Utf8>>)
+          >('evo_project_evaluate'),
       listProjects = lib
           .lookupFunction<
             Int32 Function(Pointer<Void>, Pointer<Pointer<Utf8>>),
@@ -177,6 +182,8 @@ class _Bindings {
   final int Function(Pointer<Void>) projectRevision;
   final int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Pointer<Utf8>>)
   projectGetJson;
+  final int Function(Pointer<Void>, int, Pointer<Pointer<Utf8>>)
+  projectEvaluate;
   final int Function(Pointer<Void>, Pointer<Pointer<Utf8>>) listProjects;
   final int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Pointer<Utf8>>)
   applyTx;
@@ -366,10 +373,15 @@ class _FfiProject implements EvoProject {
   int get revision => _b.projectRevision(_h);
 
   @override
-  Map<String, EvaluatedLayer> evaluate(int t) => throw EngineException(
-    EvoStatus.internal,
-    'not implemented yet: evaluate (agent 2, docs/TEAM.md)',
-  );
+  Map<String, EvaluatedLayer> evaluate(int t) => using((arena) {
+    final out = arena<Pointer<Utf8>>();
+    _e._check(_b.projectEvaluate(_h, t, out));
+    final j = jsonDecode(_e._take(out.value)) as Map<String, dynamic>;
+    return (j['layers'] as Map<String, dynamic>).map(
+      (id, l) =>
+          MapEntry(id, EvaluatedLayer.fromJson(l as Map<String, dynamic>)),
+    );
+  });
 
   @override
   Map<String, dynamic> apply(Tx tx) => using((arena) {

@@ -1,6 +1,6 @@
 // C API implementation (shared/engine-api/evolion_engine.h, ADR-0005).
-// Step 05 scope: engine, projects, transactions, gestures, undo/redo, events.
-// Media, preview and export entry points exist but report "not implemented"
+// Step 05 scope: engine, projects, transactions, gestures, undo/redo, events;
+// step 06 adds evo_project_evaluate. Media, preview and export entry points exist but report "not implemented"
 // until step 06; this keeps the ABI complete for binding generators.
 
 #include "evolion_engine.h"
@@ -12,12 +12,16 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <mutex>
 #include <random>
 #include <string>
+#include <vector>
 
 #include "dart_api_dl.h"
+#include "evo/load.h"
 #include "evo/project.h"
+#include "evo/scene.h"
 
 namespace fs = std::filesystem;
 using evo::json;
@@ -32,9 +36,26 @@ struct evo_engine {
 };
 
 struct evo_project {
+  evo_project(evo_engine* e, evo::Project p) : engine(e), project(std::move(p)) {}
+
   evo_engine* engine;
   std::mutex mu;  // until the model thread lands (ADR-0006), calls are serialized here
   evo::Project project;
+
+  // Cache for evo_project_evaluate. The Evaluator points into evalLayers and
+  // keeps per-track hints, so both must never outlive the document they were
+  // built from: every mutating call drops them (gesture ops change the
+  // document without changing the revision); the revision is a second guard.
+  std::vector<evo::Layer> evalLayers;
+  std::unique_ptr<evo::Evaluator> evaluator;
+  int64_t evalRevision = -1;
+
+  /// Caller holds mu.
+  void invalidateEvaluation() {
+    evaluator.reset();
+    evalLayers.clear();
+    evalRevision = -1;
+  }
 };
 
 namespace {
@@ -248,7 +269,7 @@ EVO_API evo_status evo_project_create(evo_engine* engine, const char* settings_j
 
     const fs::path dir = engine->projectsDir / (projectId + ".evproj");
     auto store = evo::ProjectStore::create(dir, std::move(project));
-    *out_project = new evo_project{engine, {}, evo::Project(std::move(store))};
+    *out_project = new evo_project(engine, evo::Project(std::move(store)));
     return EVO_OK;
   });
 }
@@ -266,7 +287,7 @@ EVO_API evo_status evo_project_open(evo_engine* engine, const char* package_path
     if (store.project().value("schemaVersion", 0) > 1) {
       return fail(EVO_ERR_VERSION, "project was saved by a newer version of Evolion");
     }
-    *out_project = new evo_project{engine, {}, evo::Project(std::move(store))};
+    *out_project = new evo_project(engine, evo::Project(std::move(store)));
     setOut(out_report_json, json{{"usedBackup", rep.usedBackup},
                                  {"snapshotRevision", rep.snapshotRevision},
                                  {"replayed", rep.replayed},
@@ -317,8 +338,43 @@ EVO_API evo_status evo_project_get_json(const evo_project* project, const char* 
   });
 }
 
-EVO_API evo_status evo_project_evaluate(const evo_project*, evo_ticks, char**) {
-  return notImplemented("evo_project_evaluate");  // agent 2 (docs/TEAM.md)
+EVO_API evo_status evo_project_evaluate(const evo_project* project, evo_ticks t, char** out_json) {
+  if (!project || !out_json) return fail(EVO_ERR_INVALID_ARGUMENT, "project and out_json are required");
+  return guard([&] {
+    auto* p = const_cast<evo_project*>(project);
+    std::lock_guard<std::mutex> lock(p->mu);
+    if (!p->evaluator || p->evalRevision != p->project.revision()) {
+      p->invalidateEvaluation();
+      p->evalLayers = evo::loadMainComposition(p->project.document());
+      p->evaluator = std::make_unique<evo::Evaluator>(p->evalLayers);
+      p->evalRevision = p->project.revision();
+    }
+    evo::Evaluator& ev = *p->evaluator;
+    ev.evaluate(t);
+
+    // Same per-layer format and key order as shared/project-format/vectors.
+    using ojson = nlohmann::ordered_json;
+    const auto vec2 = [](const std::array<double, 2>& a) { return ojson::array({a[0], a[1]}); };
+    ojson layers = ojson::object();
+    const auto& nodes = ev.layers();
+    const auto& results = ev.results();
+    for (size_t i = 0; i < nodes.size(); ++i) {
+      const evo::LayerResult& r = results[i];
+      const evo::Affine& w = r.world;
+      ojson l = {{"active", r.active},
+                 {"local", r.local},
+                 {"anchor", vec2(r.anchor)},
+                 {"position", vec2(r.position)},
+                 {"scale", vec2(r.scale)},
+                 {"rotation", r.rotation},
+                 {"opacity", r.opacity},
+                 {"world", ojson::array({w[0], w[1], w[2], w[3], w[4], w[5]})}};
+      if (r.hasColor) l["color"] = ojson::array({r.color[0], r.color[1], r.color[2], r.color[3]});
+      layers[nodes[i]->id] = std::move(l);
+    }
+    setOut(out_json, ojson{{"t", t}, {"layers", std::move(layers)}}.dump());
+    return EVO_OK;
+  });
 }
 
 EVO_API evo_status evo_list_projects(evo_engine* engine, char** out_json) {
@@ -361,6 +417,7 @@ EVO_API evo_status evo_apply_tx(evo_project* project, const char* tx_json, char*
     json inverse;
     {
       std::lock_guard<std::mutex> lock(project->mu);
+      project->invalidateEvaluation();
       inverse = project->project.apply(tx);
     }
     setOut(out_inverse_json, inverse.dump());
@@ -385,6 +442,7 @@ EVO_API evo_status evo_gesture_apply(evo_project* project, const char* op_json) 
     const json op = json::parse(op_json);
     {
       std::lock_guard<std::mutex> lock(project->mu);
+      project->invalidateEvaluation();
       project->project.gestureApply(op);
     }
     emit(project->engine, EVO_EVENT_PROJECT_CHANGED, {{"revision", project->project.revision()}, {"live", true}});
@@ -397,6 +455,7 @@ EVO_API evo_status evo_gesture_end(evo_project* project, int32_t commit) {
   return guard([&] {
     {
       std::lock_guard<std::mutex> lock(project->mu);
+      project->invalidateEvaluation();
       project->project.endGesture(commit != 0);
     }
     changed(project, commit ? "gesture" : "gesture cancelled");
@@ -413,6 +472,7 @@ EVO_API evo_status evo_undo(evo_project* project, char** out_label) {
     std::string label;
     {
       std::lock_guard<std::mutex> lock(project->mu);
+      project->invalidateEvaluation();
       label = project->project.undo();
     }
     setOut(out_label, label);
@@ -427,6 +487,7 @@ EVO_API evo_status evo_redo(evo_project* project, char** out_label) {
     std::string label;
     {
       std::lock_guard<std::mutex> lock(project->mu);
+      project->invalidateEvaluation();
       label = project->project.redo();
     }
     setOut(out_label, label);
