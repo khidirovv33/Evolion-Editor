@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'api.dart';
 import 'fake_evaluator.dart';
@@ -107,6 +108,9 @@ class FakeEngine implements EvoEngine {
 
   @override
   void dispose() => _events.close();
+
+  @override
+  void registerFont(String family, int weight, bool italic, Uint8List bytes) {}
 }
 
 class _Step {
@@ -165,6 +169,12 @@ class _FakeProject implements EvoProject {
 
   @override
   Map<String, EvaluatedLayer> evaluate(int t) => evaluateDocument(doc, t);
+
+  @override
+  Uint8List? renderFrame(int t, int width, int height) => null;
+
+  @override
+  Future<PreviewSurface?> createPreview(int width, int height) async => null;
 
   void _changed(String label) => _engine._emit(EngineEventType.projectChanged, {
     'revision': _revision,

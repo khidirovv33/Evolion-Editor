@@ -162,10 +162,27 @@ EVO_API evo_status evo_buffer_data(evo_engine* engine, evo_buffer_id buffer, con
                                    size_t* out_size);
 EVO_API void evo_buffer_release(evo_engine* engine, evo_buffer_id buffer);
 
+/* ------------------------------------------------------------ fonts / render (ADR-0008) */
+
+/* Registers a TrueType/OpenType font for text layers. The bytes are copied. family is matched
+ * against layer text.font.family; weight 100..900; italic 0/1. Fonts are shared by all projects. */
+EVO_API evo_status evo_engine_register_font(evo_engine* engine, const char* family, int32_t weight,
+                                            int32_t italic, const uint8_t* data, size_t size);
+
+/* Renders the main composition at composition time t into a caller-owned buffer: width×height
+ * RGBA8, premultiplied alpha, sRGB, rows stride bytes apart (stride >= width*4). The composition is
+ * scaled to fit and centred. Renders the current state, including an open gesture.
+ * Used for tests, thumbnails and platforms without a preview surface. */
+EVO_API evo_status evo_render_frame(const evo_project* project, evo_ticks t, int32_t width,
+                                    int32_t height, uint8_t* out_rgba, size_t stride);
+
 /* --------------------------------------------------------- preview / playback */
 
 /* native_surface: ANativeWindow* (Android, from Flutter SurfaceProducer) or CAMetalLayer* (iOS).
- * The engine renders the composition into it on vsync. Pass NULL to detach (app in background). */
+ * The engine acquires its own reference and renders on its preview thread whenever the document,
+ * the shown time (evo_seek) or the quality changes; width_px×height_px is the buffer size (RGBA_8888).
+ * Pass NULL to detach (app in background). Step 06 (ADR-0008): software rasterizer, Android only;
+ * other platforms return EVO_ERR_UNSUPPORTED_MEDIA. */
 EVO_API evo_status evo_preview_set_surface(evo_project* project, void* native_surface, int32_t width_px,
                                            int32_t height_px);
 
@@ -179,15 +196,18 @@ typedef enum evo_preview_quality {
 EVO_API evo_status evo_preview_set_quality(evo_project* project, evo_preview_quality quality);
 EVO_API evo_status evo_preview_set_composition(evo_project* project, const char* composition_id);
 
-/* Selection overlay (bounding box, handles) drawn by the engine on top of the frame. */
+/* Selection overlay (bounding box, handles) drawn by the engine on top of the frame.
+ * Not implemented in step 06: the app draws the overlay (ADR-0008). */
 EVO_API evo_status evo_preview_set_selection(evo_project* project, const char* layer_ids_json);
 
-/* Hit test in preview pixels → topmost layer id (or empty string). */
+/* Hit test in preview pixels (the last evo_preview_set_surface size) → topmost layer id
+ * (or empty string), using painted shapes at the shown time. */
 EVO_API evo_status evo_preview_hit_test(evo_project* project, float x, float y, char** out_layer_id);
 
 EVO_API evo_status evo_play(evo_project* project);
 EVO_API evo_status evo_pause(evo_project* project);
-/* exact != 0: decode to the exact frame (scrub end); 0: nearest fast frame (while scrubbing). */
+/* Shows composition time t in the preview (step 06: the app drives playback and seeks every frame).
+ * exact != 0: decode to the exact frame (scrub end); 0: nearest fast frame (while scrubbing). */
 EVO_API evo_status evo_seek(evo_project* project, evo_ticks time, int32_t exact);
 EVO_API evo_ticks evo_playhead(const evo_project* project);
 

@@ -1,7 +1,8 @@
 // C API implementation (shared/engine-api/evolion_engine.h, ADR-0005).
 // Step 05 scope: engine, projects, transactions, gestures, undo/redo, events;
-// step 06 adds evo_project_evaluate. Media, preview and export entry points exist but report "not implemented"
-// until step 06; this keeps the ABI complete for binding generators.
+// step 06 adds evo_project_evaluate; fonts/render are in render_api.cpp and
+// preview/playback in preview_api.cpp (ADR-0008). Media and export entry points exist but report
+// "not implemented"; this keeps the ABI complete for binding generators.
 
 #include "evolion_engine.h"
 
@@ -23,91 +24,13 @@
 #include "evo/project.h"
 #include "evo/scene.h"
 
-namespace fs = std::filesystem;
-using evo::json;
 
-struct evo_engine {
-  fs::path cacheDir, projectsDir;
-  int32_t deviceClass = 0, logLevel = 0;
-  std::mutex mu;  // guards callbacks
-  evo_event_callback callback = nullptr;
-  void* userData = nullptr;
-  std::atomic<int64_t> dartPort{0};
-};
+#include "internal.h"
 
-struct evo_project {
-  evo_project(evo_engine* e, evo::Project p) : engine(e), project(std::move(p)) {}
+using namespace evo_api;
 
-  evo_engine* engine;
-  std::mutex mu;  // until the model thread lands (ADR-0006), calls are serialized here
-  evo::Project project;
-
-  // Cache for evo_project_evaluate. The Evaluator points into evalLayers and
-  // keeps per-track hints, so both must never outlive the document they were
-  // built from: every mutating call drops them (gesture ops change the
-  // document without changing the revision); the revision is a second guard.
-  std::vector<evo::Layer> evalLayers;
-  std::unique_ptr<evo::Evaluator> evaluator;
-  int64_t evalRevision = -1;
-
-  /// Caller holds mu.
-  void invalidateEvaluation() {
-    evaluator.reset();
-    evalLayers.clear();
-    evalRevision = -1;
-  }
-};
 
 namespace {
-
-thread_local std::string gLastError;
-
-/// UTF-8 C string -> path (u8path is deprecated in C++20).
-fs::path toPath(const char* utf8) { return fs::path(reinterpret_cast<const char8_t*>(utf8)); }
-
-/// path -> UTF-8 std::string.
-std::string toUtf8(const fs::path& p) {
-  const std::u8string s = p.u8string();
-  return std::string(s.begin(), s.end());
-}
-
-evo_status fail(evo_status s, const std::string& message) {
-  gLastError = message;
-  return s;
-}
-
-/// Runs `body`, translating exceptions into status codes (none cross the ABI).
-template <typename F>
-evo_status guard(F&& body) {
-  try {
-    gLastError.clear();
-    return body();
-  } catch (const evo::BusyError& e) {
-    return fail(EVO_ERR_BUSY, e.what());
-  } catch (const evo::OpError& e) {
-    return fail(EVO_ERR_INVALID_OPERATION, e.what());
-  } catch (const json::parse_error& e) {
-    return fail(EVO_ERR_INVALID_ARGUMENT, std::string("invalid JSON: ") + e.what());
-  } catch (const json::exception& e) {
-    return fail(EVO_ERR_INVALID_ARGUMENT, e.what());
-  } catch (const fs::filesystem_error& e) {
-    return fail(EVO_ERR_IO, e.what());
-  } catch (const std::exception& e) {
-    return fail(EVO_ERR_INTERNAL, e.what());
-  } catch (...) {
-    return fail(EVO_ERR_INTERNAL, "unknown error");
-  }
-}
-
-char* dupString(const std::string& s) {
-  char* p = static_cast<char*>(std::malloc(s.size() + 1));
-  if (p) std::memcpy(p, s.c_str(), s.size() + 1);
-  return p;
-}
-
-void setOut(char** out, const std::string& s) {
-  if (out) *out = dupString(s);
-}
 
 void emit(evo_engine* engine, evo_event_type type, const json& payload) {
   const std::string text = payload.dump();
@@ -186,9 +109,6 @@ const json* findById(const json& node, const std::string& id) {
   return nullptr;
 }
 
-evo_status notImplemented(const char* fn) {
-  return fail(EVO_ERR_INTERNAL, std::string("not implemented yet: ") + fn + " (roadmap step 06)");
-}
 
 }  // namespace
 
@@ -419,7 +339,7 @@ EVO_API evo_status evo_apply_tx(evo_project* project, const char* tx_json, char*
     json inverse;
     {
       std::lock_guard<std::mutex> lock(project->mu);
-      project->invalidateEvaluation();
+      project->contentChanged();
       inverse = project->project.apply(tx);
     }
     setOut(out_inverse_json, inverse.dump());
@@ -444,7 +364,7 @@ EVO_API evo_status evo_gesture_apply(evo_project* project, const char* op_json) 
     const json op = json::parse(op_json);
     {
       std::lock_guard<std::mutex> lock(project->mu);
-      project->invalidateEvaluation();
+      project->contentChanged();
       project->project.gestureApply(op);
     }
     emit(project->engine, EVO_EVENT_PROJECT_CHANGED, {{"revision", project->project.revision()}, {"live", true}});
@@ -457,7 +377,7 @@ EVO_API evo_status evo_gesture_end(evo_project* project, int32_t commit) {
   return guard([&] {
     {
       std::lock_guard<std::mutex> lock(project->mu);
-      project->invalidateEvaluation();
+      project->contentChanged();
       project->project.endGesture(commit != 0);
     }
     changed(project, commit ? "gesture" : "gesture cancelled");
@@ -474,7 +394,7 @@ EVO_API evo_status evo_undo(evo_project* project, char** out_label) {
     std::string label;
     {
       std::lock_guard<std::mutex> lock(project->mu);
-      project->invalidateEvaluation();
+      project->contentChanged();
       label = project->project.undo();
     }
     setOut(out_label, label);
@@ -489,7 +409,7 @@ EVO_API evo_status evo_redo(evo_project* project, char** out_label) {
     std::string label;
     {
       std::lock_guard<std::mutex> lock(project->mu);
-      project->invalidateEvaluation();
+      project->contentChanged();
       label = project->project.redo();
     }
     setOut(out_label, label);
@@ -511,15 +431,6 @@ EVO_API evo_status evo_waveform_request(evo_project*, const char*, evo_ticks, ev
 }
 EVO_API evo_status evo_buffer_data(evo_engine*, evo_buffer_id, const uint8_t**, size_t*) { return notImplemented("evo_buffer_data"); }
 EVO_API void evo_buffer_release(evo_engine*, evo_buffer_id) {}
-EVO_API evo_status evo_preview_set_surface(evo_project*, void*, int32_t, int32_t) { return notImplemented("evo_preview_set_surface"); }
-EVO_API evo_status evo_preview_set_quality(evo_project*, evo_preview_quality) { return notImplemented("evo_preview_set_quality"); }
-EVO_API evo_status evo_preview_set_composition(evo_project*, const char*) { return notImplemented("evo_preview_set_composition"); }
-EVO_API evo_status evo_preview_set_selection(evo_project*, const char*) { return notImplemented("evo_preview_set_selection"); }
-EVO_API evo_status evo_preview_hit_test(evo_project*, float, float, char**) { return notImplemented("evo_preview_hit_test"); }
-EVO_API evo_status evo_play(evo_project*) { return notImplemented("evo_play"); }
-EVO_API evo_status evo_pause(evo_project*) { return notImplemented("evo_pause"); }
-EVO_API evo_status evo_seek(evo_project*, evo_ticks, int32_t) { return notImplemented("evo_seek"); }
-EVO_API evo_ticks evo_playhead(const evo_project*) { return 0; }
 EVO_API evo_status evo_export_start(evo_project*, const char*, const char*, evo_task_id*) { return notImplemented("evo_export_start"); }
 EVO_API evo_status evo_export_estimate(evo_project*, const char*, char**) { return notImplemented("evo_export_estimate"); }
 EVO_API evo_status evo_task_cancel(evo_engine*, evo_task_id) { return notImplemented("evo_task_cancel"); }

@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
@@ -200,6 +201,10 @@ class _Bindings {
 const int engineApiVersion = 1;
 
 class FfiEngine implements EvoEngine {
+  // Contract stub (ADR-0008) until the FFI render binding lands.
+  @override
+  void registerFont(String family, int weight, bool italic, Uint8List bytes) {}
+
   FfiEngine._(this._b, this._handle) {
     _port.listen(_onEvent);
     _check(_b.setDartPort(_handle, _port.sendPort.nativePort));
@@ -371,6 +376,14 @@ class _FfiProject implements EvoProject {
 
   @override
   int get revision => _b.projectRevision(_h);
+
+  @override
+  // Contract stubs (ADR-0008) until the FFI render binding lands.
+  @override
+  Uint8List? renderFrame(int t, int width, int height) => null;
+
+  @override
+  Future<PreviewSurface?> createPreview(int width, int height) async => null;
 
   @override
   Map<String, EvaluatedLayer> evaluate(int t) => using((arena) {

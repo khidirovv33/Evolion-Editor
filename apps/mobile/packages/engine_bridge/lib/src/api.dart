@@ -1,6 +1,8 @@
 // The engine as seen by the app (ARCHITECTURE.md §3, ADR-0005).
 // Implemented by FfiEngine (the real C++ engine) and FakeEngine (pure Dart).
 
+import 'dart:typed_data';
+
 /// Ticks per second (ADR-0002).
 const int ticksPerSecond = 705600000;
 
@@ -195,6 +197,10 @@ abstract interface class EvoEngine {
   /// Engine events (project changes, playback, tasks). Broadcast.
   Stream<EngineEvent> get events;
 
+  /// Registers a TrueType/OpenType font for text layers (ADR-0008); the app
+  /// registers the bundled Inter at startup. No-op where nothing renders.
+  void registerFont(String family, int weight, bool italic, Uint8List bytes);
+
   void dispose();
 }
 
@@ -210,6 +216,16 @@ abstract interface class EvoProject {
   /// Evaluates every layer of the main composition at composition time [t]
   /// (ticks). Keys are layer ids, including layers nested in groups.
   Map<String, EvaluatedLayer> evaluate(int t);
+
+  /// Renders the main composition at composition time [t] (ticks) into
+  /// width×height RGBA8, premultiplied alpha, sRGB, rows packed (ADR-0008).
+  /// The composition is scaled to fit and centred. Null where the engine has
+  /// no renderer (FakeEngine).
+  Uint8List? renderFrame(int t, int width, int height);
+
+  /// Creates a live preview texture rendered by the engine (Android). Null
+  /// where unsupported (FakeEngine, desktop hosts): show a fallback instead.
+  Future<PreviewSurface?> createPreview(int width, int height);
 
   /// Applies a transaction atomically; returns its inverse.
   /// Throws [EngineException] and leaves the project unchanged on failure.
@@ -228,4 +244,25 @@ abstract interface class EvoProject {
 
   void save();
   void close();
+}
+
+/// A Flutter texture the engine renders the composition into (ADR-0008).
+/// Show it with `Texture(textureId: textureId)`. The engine re-renders on its
+/// own when the document changes; the app calls [show] when the time changes.
+abstract interface class PreviewSurface {
+  int get textureId;
+
+  /// Buffer size in physical pixels (keep the composition aspect ratio).
+  int get width;
+  int get height;
+  Future<void> resize(int width, int height);
+
+  /// Shows composition time [t] (ticks). Cheap; call every frame while
+  /// playing or scrubbing.
+  void show(int t);
+
+  /// Topmost layer at ([x], [y]) in buffer pixels at the shown time, or null.
+  String? hitTest(double x, double y);
+
+  Future<void> dispose();
 }

@@ -31,3 +31,15 @@
 
 Гарантии отсутствия ошибок нет: контроль даёт тесты, ревью и CI. Параллельная работа расходует заметно больше
 ресурсов, поэтому команда собирается под конкретную задачу, а не держится постоянно.
+
+## Состав под задачу «Рендер предпросмотра» (шаг 06, ADR-0008)
+
+Контракт: [ADR-0008](architecture/adr/0008-preview-rendering.md), `engine/renderer/include/evo/render.h`,
+`evolion_engine.h` (fonts / render / preview), `engine_bridge/lib/src/api.dart` (`renderFrame`, `createPreview`,
+`PreviewSurface`, `registerFont`), `engine/api/src/internal.h`, `engine/api/src/render_api.cpp` — главный Claude.
+
+| Агент | Владеет |
+|---|---|
+| **R · Ядро рендера** | `engine/renderer/src/**`, `engine/third_party/stb/**`, `engine/tests/test_render.cpp`, `engine/tests/golden/**` |
+| **P · Предпросмотр Android и FFI** | `engine/api/src/preview_api.cpp`, `engine/platform/android/**`, `apps/mobile/android/**`, `engine_bridge/lib/src/ffi_engine.dart`, `engine_bridge/lib/src/preview_channel.dart` (новый), `engine_bridge/test/render_test.dart` (новый) |
+| **U · Экран редактора** | `apps/mobile/lib/features/editor/**`, `apps/mobile/lib/app/bootstrap.dart`, `apps/mobile/lib/l10n/*.arb`, `apps/mobile/test/**` |
