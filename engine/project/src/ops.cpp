@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <set>
 
 namespace evo {
 
@@ -99,6 +100,150 @@ void validateEase(const json& k) {
   }
   const double x1 = k["ease"][0], x2 = k["ease"][2];
   if (x1 < 0 || x1 > 1 || x2 < 0 || x2 > 1) throw OpError("ease x must be in [0, 1]");
+}
+
+// ---- Helpers for the step-06 operations (PROJECT_MODEL.md §9.1) ----------
+
+const json& field(const json& op, const char* key) {
+  if (!op.is_object() || !op.contains(key)) throw OpError(std::string("missing field ") + key);
+  return op[key];
+}
+
+std::string stringField(const json& op, const char* key) {
+  const json& v = field(op, key);
+  if (!v.is_string()) throw OpError(std::string(key) + " must be a string");
+  return v.get<std::string>();
+}
+
+int64_t intField(const json& op, const char* key) {
+  const json& v = field(op, key);
+  if (!v.is_number_integer()) throw OpError(std::string(key) + " must be an integer");
+  return v.get<int64_t>();
+}
+
+/// ULID shape from the schema: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$.
+bool isUlid(const std::string& s) {
+  static const std::string kCrockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+  if (s.size() != 26 || s[0] < '0' || s[0] > '7') return false;
+  for (char c : s) {
+    if (kCrockford.find(c) == std::string::npos) return false;
+  }
+  return true;
+}
+
+/// Every string stored under an "id" key inside `j`, at any depth.
+void collectIds(const json& j, std::vector<std::string>& out) {
+  if (j.is_object()) {
+    for (auto it = j.begin(); it != j.end(); ++it) {
+      if (it.key() == "id" && it->is_string()) {
+        out.push_back(it->get<std::string>());
+      } else {
+        collectIds(*it, out);
+      }
+    }
+  } else if (j.is_array()) {
+    for (const json& e : j) collectIds(e, out);
+  }
+}
+
+/// Replaces ids (and the parentIds of nested group layers) through `newIds`.
+/// The root layer keeps its parentId: the copy is a sibling of the original.
+void remapIds(json& j, const json& newIds, bool root) {
+  if (j.is_object()) {
+    for (auto it = j.begin(); it != j.end(); ++it) {
+      if (it.key() == "id" && it->is_string()) {
+        *it = newIds[it->get<std::string>()];
+      } else if (it.key() == "parentId" && it->is_string()) {
+        if (!root && newIds.contains(it->get<std::string>())) *it = newIds[it->get<std::string>()];
+      } else {
+        remapIds(*it, newIds, false);
+      }
+    }
+  } else if (j.is_array()) {
+    for (json& e : j) remapIds(e, newIds, false);
+  }
+}
+
+/// Copy of `layer` with every id replaced through op.newIds, after checking
+/// that the map covers exactly the subtree's ids with fresh, unique ULIDs.
+json copyWithNewIds(const json& project, const json& layer, const json& op) {
+  if (!op.contains("newIds") || !op["newIds"].is_object()) throw OpError("newIds must be an object");
+  const json& newIds = op["newIds"];
+  std::vector<std::string> olds;
+  collectIds(layer, olds);
+  const std::set<std::string> oldSet(olds.begin(), olds.end());
+  for (const std::string& id : olds) {
+    if (!newIds.contains(id)) throw OpError("newIds: no new id for " + id);
+  }
+  std::vector<std::string> all;
+  collectIds(project, all);
+  const std::set<std::string> used(all.begin(), all.end());
+  std::set<std::string> seen;
+  for (auto it = newIds.begin(); it != newIds.end(); ++it) {
+    if (!oldSet.count(it.key())) throw OpError("newIds: unknown id " + it.key());
+    if (!it->is_string() || !isUlid(it->get<std::string>())) throw OpError("newIds: invalid new id for " + it.key());
+    const std::string v = it->get<std::string>();
+    if (!seen.insert(v).second) throw OpError("newIds: duplicate new id " + v);
+    if (used.count(v)) throw OpError("newIds: id already in use " + v);
+  }
+  json copy = layer;
+  remapIds(copy, newIds, true);
+  return copy;
+}
+
+const json* siblingById(const json& container, const std::string& id) {
+  for (const json& s : container) {
+    if (s.contains("id") && s["id"] == id) return &s;
+  }
+  return nullptr;
+}
+
+bool isBlendMode(const std::string& m) {
+  static const char* kModes[] = {"normal",  "multiply",   "screen",    "overlay",   "add",        "darken",
+                                 "lighten", "difference", "softLight", "hardLight", "colorDodge", "colorBurn",
+                                 "hue",     "saturation", "color",     "luminosity"};
+  for (const char* k : kModes) {
+    if (m == k) return true;
+  }
+  return false;
+}
+
+/// Validates layer.update's `set` for the layer `layerId` in `container`.
+/// null clears an optional field (label, blendMode, parentId).
+void validateUpdate(const json& set, const json& container, const std::string& layerId) {
+  for (auto it = set.begin(); it != set.end(); ++it) {
+    const std::string& k = it.key();
+    const json& v = *it;
+    if (k == "name") {
+      if (!v.is_string() || v.get<std::string>().empty()) throw OpError("name must be a non-empty string");
+    } else if (k == "visible" || k == "locked") {
+      if (!v.is_boolean()) throw OpError(k + " must be a boolean");
+    } else if (k == "label") {
+      if (v.is_null()) continue;
+      if (!v.is_number_integer() || v.get<int64_t>() < 0 || v.get<int64_t>() > 15) {
+        throw OpError("label must be an integer 0..15");
+      }
+    } else if (k == "blendMode") {
+      if (v.is_null()) continue;
+      if (!v.is_string() || !isBlendMode(v.get<std::string>())) throw OpError("unknown blendMode");
+    } else if (k == "parentId") {
+      if (v.is_null()) continue;
+      if (!v.is_string()) throw OpError("parentId must be a string or null");
+      const std::string parent = v.get<std::string>();
+      if (parent == layerId) throw OpError("layer cannot be its own parent");
+      if (!siblingById(container, parent)) throw OpError("parent must be a sibling layer: " + parent);
+      // Walk up from the new parent; reaching the layer means a cycle.
+      std::string cur = parent;
+      for (size_t steps = 0; steps <= container.size(); ++steps) {
+        if (cur == layerId) throw OpError("parenting cycle");
+        const json* s = siblingById(container, cur);
+        if (!s || !s->contains("parentId") || !(*s)["parentId"].is_string()) break;
+        cur = (*s)["parentId"].get<std::string>();
+      }
+    } else {
+      throw OpError("layer.update: unknown field " + k);
+    }
+  }
 }
 
 }  // namespace
@@ -231,6 +376,85 @@ json applyOp(json& project, const json& op) {
       keys.erase(it);
     }
     return inverse;
+  }
+
+  if (name == "layer.split") {
+    const auto layerId = stringField(op, "layerId");
+    const int64_t at = intField(op, "at");
+    LayerRef ref = findLayer(project, layerId);
+    json& l = ref.layer();
+    if (l.value("locked", false)) throw OpError("layer is locked");
+    json& t = l["time"];
+    const int64_t in = t["in"].get<int64_t>(), out = t["out"].get<int64_t>();
+    if (!(in < at && at < out)) throw OpError("split point must be inside (in, out)");
+    json copy = copyWithNewIds(project, l, op);
+    copy["time"]["in"] = at;
+    t["out"] = at;
+    const std::string copyId = copy["id"].get<std::string>();
+    ref.container->insert(ref.container->begin() + std::ptrdiff_t(ref.index), std::move(copy));  // above
+    json inverseOps = json::array();
+    inverseOps.push_back(removeOp(copyId));
+    inverseOps.push_back({{"op", "layer.trim"}, {"layerId", layerId}, {"in", in}, {"out", out}});
+    return {{"op", "ops.batch"}, {"ops", std::move(inverseOps)}};
+  }
+
+  if (name == "layer.duplicate") {
+    const auto layerId = stringField(op, "layerId");
+    LayerRef ref = findLayer(project, layerId);
+    size_t index = ref.index;  // default: directly above the original
+    if (op.contains("index")) {
+      const int64_t i = intField(op, "index");
+      if (i < 0 || i > int64_t(ref.container->size())) throw OpError("index out of range");
+      index = size_t(i);
+    }
+    json copy = copyWithNewIds(project, ref.layer(), op);
+    const std::string copyId = copy["id"].get<std::string>();
+    ref.container->insert(ref.container->begin() + std::ptrdiff_t(index), std::move(copy));
+    return removeOp(copyId);
+  }
+
+  if (name == "layer.reorder") {
+    const auto layerId = stringField(op, "layerId");
+    const int64_t i = intField(op, "index");
+    LayerRef ref = findLayer(project, layerId);
+    if (i < 0 || i >= int64_t(ref.container->size())) throw OpError("index out of range");
+    json l = std::move(ref.layer());
+    ref.container->erase(ref.container->begin() + std::ptrdiff_t(ref.index));
+    ref.container->insert(ref.container->begin() + std::ptrdiff_t(i), std::move(l));
+    return {{"op", "layer.reorder"}, {"layerId", layerId}, {"index", ref.index}};
+  }
+
+  if (name == "layer.update") {
+    const auto layerId = stringField(op, "layerId");
+    const json& set = field(op, "set");
+    if (!set.is_object()) throw OpError("set must be an object");
+    LayerRef ref = findLayer(project, layerId);
+    validateUpdate(set, *ref.container, layerId);
+    json& l = ref.layer();
+    json old = json::object();
+    for (auto it = set.begin(); it != set.end(); ++it) {
+      old[it.key()] = l.contains(it.key()) ? l[it.key()] : json(nullptr);  // null: field was absent
+      if (it->is_null()) {
+        l.erase(it.key());
+      } else {
+        l[it.key()] = *it;
+      }
+    }
+    return {{"op", "layer.update"}, {"layerId", layerId}, {"set", std::move(old)}};
+  }
+
+  if (name == "ops.batch") {
+    const json& ops = field(op, "ops");
+    if (!ops.is_array()) throw OpError("ops must be an array");
+    json inverses = json::array();
+    try {
+      for (const json& o : ops) inverses.push_back(applyOp(project, o));
+    } catch (...) {
+      for (auto it = inverses.rbegin(); it != inverses.rend(); ++it) applyOp(project, *it);
+      throw;
+    }
+    std::reverse(inverses.begin(), inverses.end());
+    return {{"op", "ops.batch"}, {"ops", std::move(inverses)}};
   }
 
   throw OpError("unknown op " + name);

@@ -201,6 +201,334 @@ void runContract(String name, EvoEngine Function() makeEngine) {
       expect(opacity(), {'value': 0.5});
     });
 
+    // ---- Step-06 operations (PROJECT_MODEL.md §9.1) ------------------------
+
+    List<dynamic> layers() =>
+        (project.document()['compositions'] as List).first['layers'] as List;
+    Object? comps() => project.document()['compositions'];
+
+    void expectRejected(Map<String, dynamic> op) {
+      final before = comps();
+      final rev = project.revision;
+      expect(
+        () => project.apply(Tx('rejected', [op])),
+        throwsA(
+          isA<EngineException>().having(
+            (e) => e.status,
+            'status',
+            EvoStatus.invalidOperation,
+          ),
+        ),
+        reason: '$op',
+      );
+      expect(comps(), before, reason: '$op');
+      expect(project.revision, rev);
+    }
+
+    /// Applies [ops] as one transaction and checks undo restores the exact
+    /// previous state and redo reproduces the new one.
+    Map<String, dynamic> applyUndoRedo(List<Map<String, dynamic>> ops) {
+      final before = comps();
+      final inverse = project.apply(Tx('op', ops));
+      final after = comps();
+      project.undo();
+      expect(comps(), before);
+      project.redo();
+      expect(comps(), after);
+      return (inverse['ops'] as List).first as Map<String, dynamic>;
+    }
+
+    // Text layer with two opacity keys + a second layer below it.
+    const keyA = '01JK0000000000000000000001',
+        keyB = '01JK0000000000000000000002';
+    const layer2 = '01JH0000000000000000000002';
+    void setUpTwoLayers() {
+      project.apply(addLayer());
+      project.apply(
+        Tx('setup', [
+          for (final (id, t) in [(keyA, 0), (keyB, ticksPerSecond)])
+            {
+              'op': 'key.set',
+              'layerId': _layerId,
+              'prop': 'transform.opacity',
+              'keyId': id,
+              't': t,
+              'v': 1,
+            },
+          {
+            'op': 'layer.add',
+            'compositionId': compId,
+            'index': 1,
+            'layer': {..._textLayer(), 'id': layer2, 'name': 'Второй'},
+          },
+        ]),
+      );
+    }
+
+    const newLayer = '01JN0000000000000000000001',
+        newKeyA = '01JN0000000000000000000002',
+        newKeyB = '01JN0000000000000000000003';
+    const newIds = {_layerId: newLayer, keyA: newKeyA, keyB: newKeyB};
+
+    test('layer.split: copy above with new ids, undo restores', () {
+      setUpTwoLayers();
+      final inverse = applyUndoRedo([
+        {
+          'op': 'layer.split',
+          'layerId': _layerId,
+          'at': ticksPerSecond,
+          'newIds': newIds,
+        },
+      ]);
+      expect(inverse, {
+        'op': 'ops.batch',
+        'ops': [
+          {'op': 'layer.remove', 'layerId': newLayer},
+          {
+            'op': 'layer.trim',
+            'layerId': _layerId,
+            'in': 0,
+            'out': 3 * ticksPerSecond,
+          },
+        ],
+      });
+      final ls = layers();
+      expect(ls.map((l) => l['id']), [newLayer, _layerId, layer2]);
+      expect(ls[0]['time'], {
+        'offset': 0,
+        'in': ticksPerSecond,
+        'out': 3 * ticksPerSecond,
+      });
+      expect(ls[1]['time']['out'], ticksPerSecond);
+      final keys = ls[0]['transform']['opacity']['keys'] as List;
+      expect(keys.map((k) => k['id']), [newKeyA, newKeyB]);
+      expect(keys.map((k) => k['t']), [0, ticksPerSecond]);
+    });
+
+    test('layer.split rejections', () {
+      setUpTwoLayers();
+      Map<String, dynamic> split(Object at, Map<String, dynamic> ids) => {
+        'op': 'layer.split',
+        'layerId': _layerId,
+        'at': at,
+        'newIds': ids,
+      };
+      expectRejected(split(0, newIds)); // at == in
+      expectRejected(split(3 * ticksPerSecond, newIds)); // at == out
+      expectRejected(split(4 * ticksPerSecond, newIds));
+      expectRejected(split('1', newIds));
+      expectRejected({'op': 'layer.split', 'layerId': _layerId, 'at': 5});
+      expectRejected(split(5, {_layerId: newLayer, keyA: newKeyA})); // unmapped
+      expectRejected(split(5, {...newIds, layer2: newLayer})); // extra id
+      expectRejected(split(5, {...newIds, keyB: newKeyA})); // duplicate
+      expectRejected(split(5, {...newIds, keyB: 'not-a-ulid'}));
+      expectRejected(split(5, {...newIds, keyB: '01jn0000000000000000000003'}));
+      expectRejected(split(5, {...newIds, keyB: layer2})); // already used
+      expectRejected(split(5, {...newIds, keyB: compId})); // already used
+      project.apply(
+        const Tx('lock', [
+          {
+            'op': 'layer.update',
+            'layerId': _layerId,
+            'set': {'locked': true},
+          },
+        ]),
+      );
+      expectRejected(split(5, newIds));
+      expectRejected({'op': 'layer.move', 'layerId': _layerId, 'offset': 1});
+      expectRejected({'op': 'layer.trim', 'layerId': _layerId, 'out': 9});
+    });
+
+    test('layer.duplicate: above by default or at index, keeps parentId', () {
+      setUpTwoLayers();
+      project.apply(
+        const Tx('parent + lock', [
+          {
+            'op': 'layer.update',
+            'layerId': _layerId,
+            'set': {'parentId': layer2, 'locked': true},
+          },
+        ]),
+      );
+      final inverse = applyUndoRedo([
+        {'op': 'layer.duplicate', 'layerId': _layerId, 'newIds': newIds},
+      ]);
+      expect(inverse, {'op': 'layer.remove', 'layerId': newLayer});
+      var ls = layers();
+      expect(ls.map((l) => l['id']), [newLayer, _layerId, layer2]);
+      expect(ls[0]['parentId'], layer2);
+      expect(ls[0]['name'], 'Заголовок');
+      project.undo();
+
+      applyUndoRedo([
+        {
+          'op': 'layer.duplicate',
+          'layerId': _layerId,
+          'newIds': newIds,
+          'index': 2,
+        },
+      ]);
+      ls = layers();
+      expect(ls.map((l) => l['id']), [_layerId, layer2, newLayer]);
+      project.undo();
+
+      Map<String, dynamic> dup(Object index, Map<String, dynamic> ids) => {
+        'op': 'layer.duplicate',
+        'layerId': _layerId,
+        'newIds': ids,
+        'index': index,
+      };
+      expectRejected(dup(3, newIds));
+      expectRejected(dup(-1, newIds));
+      expectRejected(dup(0, {_layerId: newLayer}));
+      expectRejected(dup(0, {...newIds, _layerId: keyA}));
+    });
+
+    test('layer.reorder: within the container, no clamping', () {
+      setUpTwoLayers();
+      final inverse = applyUndoRedo([
+        {'op': 'layer.reorder', 'layerId': _layerId, 'index': 1},
+      ]);
+      expect(inverse, {'op': 'layer.reorder', 'layerId': _layerId, 'index': 0});
+      expect(layers().map((l) => l['id']), [layer2, _layerId]);
+      expectRejected({'op': 'layer.reorder', 'layerId': _layerId, 'index': 2});
+      expectRejected({'op': 'layer.reorder', 'layerId': _layerId, 'index': -1});
+      expectRejected({'op': 'layer.reorder', 'layerId': _layerId});
+      expectRejected({
+        'op': 'layer.reorder',
+        'layerId': '01JH0000000000000000000099',
+        'index': 0,
+      });
+    });
+
+    test('layer.update: sets fields, undo restores and removes added ones', () {
+      setUpTwoLayers();
+      final inverse = applyUndoRedo([
+        {
+          'op': 'layer.update',
+          'layerId': _layerId,
+          'set': {
+            'name': 'Новое',
+            'visible': false,
+            'locked': true,
+            'label': 4,
+            'blendMode': 'multiply',
+            'parentId': layer2,
+          },
+        },
+      ]);
+      expect(inverse, {
+        'op': 'layer.update',
+        'layerId': _layerId,
+        'set': {
+          'name': 'Заголовок',
+          'visible': true,
+          'locked': false,
+          'label': null,
+          'blendMode': null,
+          'parentId': null,
+        },
+      });
+      final l = layers().first as Map;
+      expect(l['name'], 'Новое');
+      expect(l['visible'], false);
+      expect(l['locked'], true);
+      expect(l['label'], 4);
+      expect(l['blendMode'], 'multiply');
+      expect(l['parentId'], layer2);
+      // Locked layers can still be updated (and unlocked); null clears.
+      applyUndoRedo([
+        {
+          'op': 'layer.update',
+          'layerId': _layerId,
+          'set': {'locked': false, 'label': null, 'parentId': null},
+        },
+      ]);
+      final u = layers().first as Map;
+      expect(u['locked'], false);
+      expect(u.containsKey('label'), isFalse);
+      expect(u.containsKey('parentId'), isFalse);
+    });
+
+    test('layer.update rejections', () {
+      setUpTwoLayers();
+      Map<String, dynamic> upd(String id, Map<String, dynamic> set) => {
+        'op': 'layer.update',
+        'layerId': id,
+        'set': set,
+      };
+      for (final set in <Map<String, dynamic>>[
+        {'name': ''},
+        {'name': 3},
+        {'name': null},
+        {'visible': 'yes'},
+        {'locked': 1},
+        {'label': 16},
+        {'label': -1},
+        {'label': 1.5},
+        {'blendMode': 'bogus'},
+        {'parentId': _layerId}, // itself
+        {'parentId': '01JH0000000000000000000099'}, // not a sibling
+        {'parentId': 5},
+        {'solo': true}, // unknown field
+      ]) {
+        expectRejected(upd(_layerId, set));
+      }
+      expectRejected({'op': 'layer.update', 'layerId': _layerId, 'set': 1});
+      project.apply(
+        Tx('parent', [
+          upd(_layerId, {'parentId': layer2}),
+        ]),
+      );
+      expectRejected(upd(layer2, {'parentId': _layerId})); // cycle
+    });
+
+    test('ops.batch: in order, inverse reversed, atomic, nestable', () {
+      setUpTwoLayers();
+      final inverse = applyUndoRedo([
+        {
+          'op': 'ops.batch',
+          'ops': [
+            {'op': 'layer.move', 'layerId': _layerId, 'offset': 10},
+            {
+              'op': 'ops.batch',
+              'ops': [
+                {'op': 'layer.reorder', 'layerId': layer2, 'index': 0},
+                {
+                  'op': 'layer.update',
+                  'layerId': layer2,
+                  'set': {'name': 'Верх'},
+                },
+              ],
+            },
+          ],
+        },
+      ]);
+      expect(inverse['op'], 'ops.batch');
+      final inv = inverse['ops'] as List;
+      expect(inv.map((o) => o['op']), ['ops.batch', 'layer.move']);
+      expect((inv[0]['ops'] as List).map((o) => o['op']), [
+        'layer.update',
+        'layer.reorder',
+      ]);
+      expect(layers().map((l) => l['name']), ['Верх', 'Заголовок']);
+
+      expectRejected({
+        'op': 'ops.batch',
+        'ops': [
+          {'op': 'layer.move', 'layerId': _layerId, 'offset': 99},
+          {
+            'op': 'ops.batch',
+            'ops': [
+              {'op': 'layer.reorder', 'layerId': layer2, 'index': 1},
+              {'op': 'layer.reorder', 'layerId': layer2, 'index': 5},
+            ],
+          },
+        ],
+      });
+      expectRejected({'op': 'ops.batch', 'ops': 'x'});
+    });
+
     test('events: projectChanged after apply', () async {
       final events = <EngineEvent>[];
       final sub = engine.events.listen(events.add);

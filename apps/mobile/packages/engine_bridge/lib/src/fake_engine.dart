@@ -367,6 +367,174 @@ class _Ops {
   static dynamic _clone(Object? v) =>
       v == null ? null : jsonDecode(jsonEncode(v));
 
+  // ---- Helpers for the step-06 operations (PROJECT_MODEL.md §9.1) --------
+
+  Object? _field(Map<String, dynamic> op, String key) {
+    if (!op.containsKey(key)) _fail('missing field $key');
+    return op[key];
+  }
+
+  String _stringField(Map<String, dynamic> op, String key) {
+    final v = op[key];
+    if (!op.containsKey(key)) _fail('missing field $key');
+    if (v is! String) _fail('$key must be a string');
+    return v;
+  }
+
+  int _intField(Map<String, dynamic> op, String key) {
+    final v = op[key];
+    if (!op.containsKey(key)) _fail('missing field $key');
+    if (v is! int) _fail('$key must be an integer');
+    return v;
+  }
+
+  static const _crockford = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+  /// ULID shape from the schema: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$.
+  static bool _isUlid(String s) {
+    if (s.length != 26 || s.codeUnitAt(0) < 0x30 || s.codeUnitAt(0) > 0x37) {
+      return false;
+    }
+    for (var i = 0; i < s.length; i++) {
+      if (!_crockford.contains(s[i])) return false;
+    }
+    return true;
+  }
+
+  /// Every string stored under an "id" key inside [j], at any depth.
+  static void _collectIds(Object? j, List<String> out) {
+    if (j is Map) {
+      for (final e in j.entries) {
+        if (e.key == 'id' && e.value is String) {
+          out.add(e.value as String);
+        } else {
+          _collectIds(e.value, out);
+        }
+      }
+    } else if (j is List) {
+      for (final e in j) {
+        _collectIds(e, out);
+      }
+    }
+  }
+
+  /// Replaces ids (and the parentIds of nested group layers) through
+  /// [newIds]. The root layer keeps its parentId: the copy is a sibling.
+  static void _remapIds(Object? j, Map<String, dynamic> newIds, bool root) {
+    if (j is Map<String, dynamic>) {
+      for (final k in j.keys.toList()) {
+        final v = j[k];
+        if (k == 'id' && v is String) {
+          j[k] = newIds[v];
+        } else if (k == 'parentId' && v is String) {
+          if (!root && newIds.containsKey(v)) j[k] = newIds[v];
+        } else {
+          _remapIds(v, newIds, false);
+        }
+      }
+    } else if (j is List) {
+      for (final e in j) {
+        _remapIds(e, newIds, false);
+      }
+    }
+  }
+
+  /// Copy of [layer] with every id replaced through op.newIds, after checking
+  /// that the map covers exactly the subtree's ids with fresh, unique ULIDs.
+  Map<String, dynamic> _copyWithNewIds(
+    Map<String, dynamic> layer,
+    Map<String, dynamic> op,
+  ) {
+    final raw = op['newIds'];
+    if (raw is! Map) _fail('newIds must be an object');
+    final newIds = raw.cast<String, dynamic>();
+    final olds = <String>[];
+    _collectIds(layer, olds);
+    final oldSet = olds.toSet();
+    for (final id in olds) {
+      if (!newIds.containsKey(id)) _fail('newIds: no new id for $id');
+    }
+    final all = <String>[];
+    _collectIds(doc, all);
+    final used = all.toSet();
+    final seen = <String>{};
+    for (final e in newIds.entries) {
+      if (!oldSet.contains(e.key)) _fail('newIds: unknown id ${e.key}');
+      final v = e.value;
+      if (v is! String || !_isUlid(v)) {
+        _fail('newIds: invalid new id for ${e.key}');
+      }
+      if (!seen.add(v)) _fail('newIds: duplicate new id $v');
+      if (used.contains(v)) _fail('newIds: id already in use $v');
+    }
+    final copy = _clone(layer) as Map<String, dynamic>;
+    _remapIds(copy, newIds, true);
+    return copy;
+  }
+
+  static Map<String, dynamic>? _siblingById(
+    List<dynamic> container,
+    String id,
+  ) {
+    for (final s in container) {
+      if ((s as Map)['id'] == id) return s as Map<String, dynamic>;
+    }
+    return null;
+  }
+
+  static const _blendModes = {
+    'normal', 'multiply', 'screen', 'overlay', 'add', 'darken', 'lighten', //
+    'difference', 'softLight', 'hardLight', 'colorDodge', 'colorBurn', 'hue',
+    'saturation', 'color', 'luminosity',
+  };
+
+  /// Validates layer.update's `set` for the layer [layerId] in [container].
+  /// null clears an optional field (label, blendMode, parentId).
+  void _validateUpdate(
+    Map<String, dynamic> set,
+    List<dynamic> container,
+    String layerId,
+  ) {
+    for (final e in set.entries) {
+      final k = e.key, v = e.value;
+      switch (k) {
+        case 'name':
+          if (v is! String || v.isEmpty) {
+            _fail('name must be a non-empty string');
+          }
+        case 'visible' || 'locked':
+          if (v is! bool) _fail('$k must be a boolean');
+        case 'label':
+          if (v == null) continue;
+          if (v is! int || v < 0 || v > 15) {
+            _fail('label must be an integer 0..15');
+          }
+        case 'blendMode':
+          if (v == null) continue;
+          if (v is! String || !_blendModes.contains(v)) {
+            _fail('unknown blendMode');
+          }
+        case 'parentId':
+          if (v == null) continue;
+          if (v is! String) _fail('parentId must be a string or null');
+          if (v == layerId) _fail('layer cannot be its own parent');
+          if (_siblingById(container, v) == null) {
+            _fail('parent must be a sibling layer: $v');
+          }
+          // Walk up from the new parent; reaching the layer means a cycle.
+          var cur = v;
+          for (var steps = 0; steps <= container.length; steps++) {
+            if (cur == layerId) _fail('parenting cycle');
+            final next = _siblingById(container, cur)?['parentId'];
+            if (next is! String) break;
+            cur = next;
+          }
+        default:
+          _fail('layer.update: unknown field $k');
+      }
+    }
+  }
+
   Map<String, dynamic> apply(Map<String, dynamic> op) {
     final name = op['op'] as String?;
     switch (name) {
@@ -536,6 +704,90 @@ class _Ops {
           keys.removeAt(i);
         }
         return inverse;
+
+      case 'layer.split':
+        final layerId = _stringField(op, 'layerId');
+        final at = _intField(op, 'at');
+        final r = _findLayer(layerId);
+        final l = r.container[r.index] as Map<String, dynamic>;
+        if (l['locked'] == true) _fail('layer is locked');
+        final t = l['time'] as Map<String, dynamic>;
+        final inT = t['in'] as int, outT = t['out'] as int;
+        if (!(inT < at && at < outT)) {
+          _fail('split point must be inside (in, out)');
+        }
+        final copy = _copyWithNewIds(l, op);
+        (copy['time'] as Map<String, dynamic>)['in'] = at;
+        t['out'] = at;
+        r.container.insert(r.index, copy); // above the original
+        return {
+          'op': 'ops.batch',
+          'ops': [
+            {'op': 'layer.remove', 'layerId': copy['id']},
+            {'op': 'layer.trim', 'layerId': layerId, 'in': inT, 'out': outT},
+          ],
+        };
+
+      case 'layer.duplicate':
+        final layerId = _stringField(op, 'layerId');
+        final r = _findLayer(layerId);
+        var index = r.index; // default: directly above the original
+        if (op.containsKey('index')) {
+          final i = _intField(op, 'index');
+          if (i < 0 || i > r.container.length) _fail('index out of range');
+          index = i;
+        }
+        final copy = _copyWithNewIds(
+          r.container[r.index] as Map<String, dynamic>,
+          op,
+        );
+        r.container.insert(index, copy);
+        return {'op': 'layer.remove', 'layerId': copy['id']};
+
+      case 'layer.reorder':
+        final layerId = _stringField(op, 'layerId');
+        final i = _intField(op, 'index');
+        final r = _findLayer(layerId);
+        if (i < 0 || i >= r.container.length) _fail('index out of range');
+        final l = r.container.removeAt(r.index);
+        r.container.insert(i, l);
+        return {'op': 'layer.reorder', 'layerId': layerId, 'index': r.index};
+
+      case 'layer.update':
+        final layerId = _stringField(op, 'layerId');
+        final set = _field(op, 'set');
+        if (set is! Map) _fail('set must be an object');
+        final fields = set.cast<String, dynamic>();
+        final r = _findLayer(layerId);
+        _validateUpdate(fields, r.container, layerId);
+        final l = r.container[r.index] as Map<String, dynamic>;
+        final old = <String, dynamic>{};
+        for (final e in fields.entries) {
+          old[e.key] = _clone(l[e.key]); // null: the field was absent
+          if (e.value == null) {
+            l.remove(e.key);
+          } else {
+            l[e.key] = _clone(e.value);
+          }
+        }
+        return {'op': 'layer.update', 'layerId': layerId, 'set': old};
+
+      case 'ops.batch':
+        final ops = _field(op, 'ops');
+        if (ops is! List) _fail('ops must be an array');
+        final inverses = <Map<String, dynamic>>[];
+        try {
+          for (final o in ops) {
+            if (o is! Map) _fail('op must be an object');
+            inverses.add(apply(o.cast<String, dynamic>()));
+          }
+        } catch (_) {
+          for (final inv in inverses.reversed) {
+            apply(inv);
+          }
+          rethrow;
+        }
+        return {'op': 'ops.batch', 'ops': inverses.reversed.toList()};
 
       default:
         _fail('unknown op $name');

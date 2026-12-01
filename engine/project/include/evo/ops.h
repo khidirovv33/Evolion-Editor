@@ -32,7 +32,25 @@ struct OpError : std::runtime_error {
 ///   prop.replace  { layerId, prop, json }           restores a property verbatim (used by inverses)
 ///   key.set       { layerId, prop, keyId, t, v, interp?, ease? }  creates or updates the key at t
 ///   key.remove    { layerId, prop, t }
+///   layer.split   { layerId, at, newIds }   in < at < out; the original gets out = at, a copy with
+///                 in = at is inserted directly above it. Inverse:
+///                 ops.batch [layer.remove copy, layer.trim original]
+///   layer.duplicate { layerId, newIds, index? }  copy in the same container, by default directly
+///                 above the original (index in [0, size]); it keeps the original's parentId.
+///                 Inverse: layer.remove copy
+///   layer.reorder { layerId, index }        index in [0, size - 1] of the same container (no clamping)
+///   layer.update  { layerId, set: { name?, visible?, locked?, label?, blendMode?, parentId? } }
+///                 null clears label / blendMode / parentId; parentId must name a sibling without
+///                 creating a cycle; unknown fields are rejected. Inverse: layer.update with the old
+///                 values, null for fields that were absent
+///   ops.batch     { ops: [...] }            applied in order, atomically (may nest). Inverse:
+///                 ops.batch of the inverses in reverse order
 /// `prop` is a dotted path inside the layer: "transform.position", "text.color", "color".
+/// `newIds` maps every id inside the copied layer (the layer, nested group layers, keyframes,
+/// effects, masks) to a new ULID; unmapped or extra ids, invalid, repeated or already used new
+/// ids are rejected. Nested parentIds are remapped with the ids.
+/// Locked layers reject layer.move, layer.trim and layer.split; layer.update (incl. unlocking),
+/// layer.duplicate and layer.reorder are allowed.
 json applyOp(json& project, const json& op);
 
 /// Applies a transaction { label, ops:[...] } atomically and returns the
