@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <cstdlib>
+#include <mutex>
 
 #include "internal.h"
 #include "stb/stb_truetype.h"
@@ -18,6 +19,9 @@ struct FontRegistry::Impl {
     std::vector<uint8_t> data;
     stbtt_fontinfo info{};
   };
+  // Fonts are only appended; a Font never moves (unique_ptr), so a pointer
+  // from pick() stays valid while another thread registers more fonts.
+  mutable std::mutex mu;
   std::vector<std::unique_ptr<Font>> fonts;
 
   /// Family match (case-insensitive) → closest weight → italic; otherwise
@@ -27,6 +31,7 @@ struct FontRegistry::Impl {
     for (char& c : f) c = char(std::tolower(static_cast<unsigned char>(c)));
     const Font* best = nullptr;
     long bestKey = 0;
+    std::lock_guard<std::mutex> lock(mu);
     for (const auto& font : fonts) {
       if (font->family != f) continue;
       const long key = long(std::abs(font->weight - weight)) * 2 + (font->italic != italic ? 1 : 0);
@@ -52,19 +57,37 @@ bool FontRegistry::add(const std::string& family, int weight, bool italic, const
   const bool known = std::memcmp(d, "\0\1\0\0", 4) == 0 || std::memcmp(d, "true", 4) == 0 ||
                      std::memcmp(d, "OTTO", 4) == 0 || std::memcmp(d, "ttcf", 4) == 0;
   if (!known) return false;
+  if (std::memcmp(d, "ttcf", 4) == 0 && size < 16) return false;
   const int offset = stbtt_GetFontOffsetForIndex(d, 0);
   if (offset < 0 || size_t(offset) + 12 > size) return false;
+  // stb_truetype trusts the table directory and never sees the buffer size:
+  // every table must lie inside the data (truncated / malformed fonts).
+  const auto u16 = [d](size_t at) { return uint32_t(d[at]) << 8 | d[at + 1]; };
+  const auto u32 = [d](size_t at) {
+    return uint32_t(d[at]) << 24 | uint32_t(d[at + 1]) << 16 | uint32_t(d[at + 2]) << 8 | d[at + 3];
+  };
+  const size_t numTables = u16(size_t(offset) + 4);
+  if (numTables == 0 || size_t(offset) + 12 + numTables * 16 > size) return false;
+  for (size_t i = 0; i < numTables; ++i) {
+    const size_t rec = size_t(offset) + 12 + i * 16;
+    const uint64_t at = u32(rec + 8), len = u32(rec + 12);
+    if (at + len > size) return false;
+  }
   if (!stbtt_InitFont(&font->info, d, offset)) return false;
   if (font->info.numGlyphs <= 0) return false;
   font->family = family;
   for (char& c : font->family) c = char(std::tolower(static_cast<unsigned char>(c)));
   font->weight = weight;
   font->italic = italic;
+  std::lock_guard<std::mutex> lock(impl_->mu);
   impl_->fonts.push_back(std::move(font));
   return true;
 }
 
-bool FontRegistry::empty() const { return impl_->fonts.empty(); }
+bool FontRegistry::empty() const {
+  std::lock_guard<std::mutex> lock(impl_->mu);
+  return impl_->fonts.empty();
+}
 
 namespace detail {
 

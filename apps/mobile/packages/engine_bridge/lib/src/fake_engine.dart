@@ -306,6 +306,34 @@ class _FakeProject implements EvoProject {
 /// Dart port of engine/project/src/ops.cpp (same names, checks and inverses).
 class _Ops {
   _Ops(this.doc);
+
+  /// Maximum depth of nested groups (PROJECT_MODEL §4.1), as in ops.cpp.
+  static const _maxGroupNesting = 32;
+
+  static int _subtreeDepth(Object? layer, int limit) {
+    if (layer is! Map || layer['kind'] != 'group') return 0;
+    if (limit < 0) return 1;
+    var deepest = 0;
+    final children = layer['layers'];
+    if (children is List) {
+      for (final c in children) {
+        deepest = max(deepest, _subtreeDepth(c, limit - 1));
+      }
+    }
+    return 1 + deepest;
+  }
+
+  static int _groupLevel(Object? layers, String groupId, int level) {
+    if (layers is! List || level > _maxGroupNesting) return 0;
+    for (final l in layers) {
+      if (l is! Map) continue;
+      if (l['id'] == groupId) return level + 1;
+      final found = _groupLevel(l['layers'], groupId, level + 1);
+      if (found != 0) return found;
+    }
+    return 0;
+  }
+
   final Map<String, dynamic> doc;
 
   Never _fail(String m) => throw EngineException(EvoStatus.invalidOperation, m);
@@ -566,6 +594,18 @@ class _Ops {
             _fail('composition not found: ${op['compositionId']}');
           }
           arr = comp.first['layers'] as List<dynamic>;
+        }
+        var level = 0;
+        if (op['groupId'] != null) {
+          for (final c in (doc['compositions'] as List)) {
+            level = max(
+              level,
+              _groupLevel((c as Map)['layers'], op['groupId'] as String, 0),
+            );
+          }
+        }
+        if (level + _subtreeDepth(layer, _maxGroupNesting) > _maxGroupNesting) {
+          _fail('groups may be nested at most $_maxGroupNesting deep');
         }
         final index = min((op['index'] as int?) ?? 0, arr.length);
         arr.insert(index, _clone(layer));

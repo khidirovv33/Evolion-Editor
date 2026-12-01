@@ -34,9 +34,7 @@ EVO_API evo_status evo_render_frame(const evo_project* project, evo_ticks t, int
       std::lock_guard<std::mutex> lock(p->mu);
       doc = p->project.document();  // snapshot: render without holding the lock
     }
-    evo::render::Settings settings;
-    settings.linear = doc.value("settings", json::object()).value("compositing", "gamma") == "linear";
-    evo::render::renderFrame(doc, t, width, height, out_rgba, stride, p->engine->fonts, settings);
+    evo::render::renderFrame(doc, t, width, height, out_rgba, stride, p->engine->fonts, renderSettingsOf(doc));
     return EVO_OK;
   });
 }

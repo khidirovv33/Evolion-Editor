@@ -519,6 +519,56 @@ void runContract(String name, EvoEngine Function() makeEngine) {
       expectRejected(upd(layer2, {'parentId': _layerId})); // cycle
     });
 
+    test('layer.add refuses groups nested deeper than 32', () {
+      Map<String, dynamic> group(int n, Object? child) => {
+        'id': '01JH00000000000000000G${n.toString().padLeft(4, '0')}',
+        'kind': 'group',
+        'name': 'g',
+        'visible': true,
+        'locked': false,
+        'time': {'offset': 0, 'in': 0, 'out': ticksPerSecond},
+        'transform': <String, dynamic>{},
+        'layers': [?child],
+      };
+      Map<String, dynamic> nest(int depth, int base) {
+        Map<String, dynamic>? g;
+        for (var i = 0; i < depth; i++) {
+          g = group(base + i, g);
+        }
+        return g!;
+      }
+
+      Tx add(Map<String, dynamic> layer, {String? groupId}) => Tx('add', [
+        {
+          'op': 'layer.add',
+          if (groupId == null) 'compositionId': compId,
+          'groupId': ?groupId,
+          'index': 0,
+          'layer': layer,
+        },
+      ]);
+      project.apply(add(nest(32, 0)));
+      final rev = project.revision;
+      expect(
+        () => project.apply(add(nest(33, 100))),
+        throwsA(
+          isA<EngineException>().having(
+            (e) => e.status,
+            'status',
+            EvoStatus.invalidOperation,
+          ),
+        ),
+      );
+      // The innermost of the 32 is at level 32: nothing more fits inside.
+      expect(
+        () => project.apply(
+          add(group(9000, null), groupId: '01JH00000000000000000G0000'),
+        ),
+        throwsA(isA<EngineException>()),
+      );
+      expect(project.revision, rev);
+    });
+
     test('ops.batch: in order, inverse reversed, atomic, nestable', () {
       setUpTwoLayers();
       final inverse = applyUndoRedo([

@@ -46,7 +46,11 @@ void readTrack(const json& owner, const char* name, Track<N>& track, bool color 
   track.finalize();
 }
 
-Layer readLayer(const json& j) {
+/// Groups nested deeper than this are not loaded (PROJECT_MODEL §4.1): keeps
+/// recursion bounded for untrusted documents. Operations refuse to exceed it.
+constexpr int kMaxGroupNesting = 32;
+
+Layer readLayer(const json& j, int level = 0) {
   Layer l;
   l.id = j.at("id").get<std::string>();
   const std::string kind = j.at("kind").get<std::string>();
@@ -74,8 +78,8 @@ Layer readLayer(const json& j) {
     l.hasColor = true;
     readTrack(j, "color", l.color, true);
   }
-  if (l.isGroup) {
-    for (const json& c : j.at("layers")) l.children.push_back(readLayer(c));
+  if (l.isGroup && level < kMaxGroupNesting) {
+    for (const json& c : j.at("layers")) l.children.push_back(readLayer(c, level + 1));
   }
   return l;
 }

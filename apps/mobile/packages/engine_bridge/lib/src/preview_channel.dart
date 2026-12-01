@@ -88,13 +88,15 @@ class ChannelPreviewSurface implements PreviewSurface {
       throw EngineException(EvoStatus.invalidArgument, 'bad preview size');
     }
     if (width == _width && height == _height) return;
-    _width = width;
-    _height = height;
     await previewChannel.invokeMethod<void>('resize', {
       'textureId': textureId,
       'width': width,
       'height': height,
     });
+    // After the round trip: until Kotlin re-attaches, the engine hit-tests
+    // against the old size.
+    _width = width;
+    _height = height;
   }
 
   /// Safe at any time, also before the first frame; a no-op once disposed or

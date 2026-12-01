@@ -16,6 +16,7 @@
 //
 // Coalescing: wakes set one flag; the thread always renders the latest state
 // (document version, shown time, size, quality) and never queues frames.
+#include <cstring>
 #include <algorithm>
 #include <condition_variable>
 #include <cstdio>
@@ -58,12 +59,6 @@ int scaledSide(int side, evo_preview_quality q) {
     default:
       return std::max(1, side / 2);
   }
-}
-
-evo::render::Settings renderSettings(const json& doc) {
-  evo::render::Settings s;
-  s.linear = doc.value("settings", json::object()).value("compositing", "gamma") == "linear";
-  return s;
 }
 #endif
 
@@ -174,20 +169,26 @@ void evo_preview::run() {
         EVO_PREVIEW_LOG("ANativeWindow_lock failed: %d", r);
         continue;
       }
+      bool drawn = false;
       try {
         if (buffer.format != WINDOW_FORMAT_RGBA_8888 && buffer.format != WINDOW_FORMAT_RGBX_8888) {
           EVO_PREVIEW_LOG("unexpected window format %d", buffer.format);
         } else if (buffer.width > 0 && buffer.height > 0 && buffer.stride >= buffer.width) {
           evo::render::renderFrame(doc, key.t, buffer.width, buffer.height, static_cast<uint8_t*>(buffer.bits),
-                                   size_t(buffer.stride) * 4, project->engine->fonts, renderSettings(doc));
+                                   size_t(buffer.stride) * 4, project->engine->fonts, renderSettingsOf(doc));
+          drawn = true;
         }
       } catch (const std::exception& e) {
         EVO_PREVIEW_LOG("render failed: %s", e.what());
       } catch (...) {
         EVO_PREVIEW_LOG("render failed");
       }
+      if (!drawn && buffer.bits && buffer.height > 0 && buffer.stride > 0) {
+        // Never post a buffer we didn't draw (stale or uninitialised memory).
+        std::memset(buffer.bits, 0, size_t(buffer.stride) * 4 * size_t(buffer.height));
+      }
       ANativeWindow_unlockAndPost(window);
-      last = key;
+      if (drawn) last = key;  // a failed frame is retried on the next wake
     } catch (const std::exception& e) {
       EVO_PREVIEW_LOG("preview frame failed: %s", e.what());
     } catch (...) {
@@ -205,6 +206,7 @@ namespace {
 evo_preview& previewOf(evo_project* p) {
   std::unique_lock<std::mutex> lock(p->mu);
   if (p->preview) return *p->preview;
+  if (p->closing) throw evo::OpError("project is closing");
   {
     auto preview = std::make_shared<evo_preview>(p);
     std::weak_ptr<evo_preview> weak = preview;
@@ -217,11 +219,19 @@ evo_preview& previewOf(evo_project* p) {
   evo_preview& pv = *p->preview;
   lock.unlock();  // gAliveMu is never taken under p->mu (the JNI path nests them the other way)
   std::lock_guard<std::mutex> alive(gAliveMu);
-  gAlive.insert(p);
+  std::lock_guard<std::mutex> relock(p->mu);  // order gAliveMu → p->mu, as in the JNI path
+  if (!p->closing) gAlive.insert(p);
   return pv;
 }
 
 }  // namespace
+
+void evoPreviewProjectClosing(evo_project* project) {
+  std::lock_guard<std::mutex> alive(gAliveMu);  // waits for a JNI call in flight
+  gAlive.erase(project);
+  std::lock_guard<std::mutex> lock(project->mu);
+  project->closing = true;  // previewOf must not create a preview any more
+}
 
 namespace evo_preview_internal {
 

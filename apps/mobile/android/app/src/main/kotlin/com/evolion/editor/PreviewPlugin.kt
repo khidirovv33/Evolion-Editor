@@ -25,6 +25,10 @@ class PreviewPlugin private constructor(private val textures: TextureRegistry) :
 
     private val entries = HashMap<Long, Entry>()
 
+    /** The entry whose surface each project (evo_project address) shows. */
+
+    private val attached = HashMap<Long, Entry>()
+
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         try {
             when (call.method) {
@@ -75,7 +79,7 @@ class PreviewPlugin private constructor(private val textures: TextureRegistry) :
             }
 
             override fun onSurfaceCleanup() {
-                if (!entry.disposed) nativeSetSurface(entry.project, null, 0, 0)
+                if (!entry.disposed) detach(entry)
             }
         })
         attach(entry)
@@ -93,7 +97,15 @@ class PreviewPlugin private constructor(private val textures: TextureRegistry) :
     }
 
     private fun attach(entry: Entry) {
+        attached[entry.project] = entry
         nativeSetSurface(entry.project, entry.producer.surface, entry.width, entry.height)
+    }
+
+    /** Detaches only if this entry's surface is the project's current one. */
+    private fun detach(entry: Entry) {
+        if (attached[entry.project] !== entry) return
+        attached.remove(entry.project)
+        nativeSetSurface(entry.project, null, 0, 0)
     }
 
     private fun dispose(entry: Entry, detach: Boolean = true) {
@@ -101,7 +113,11 @@ class PreviewPlugin private constructor(private val textures: TextureRegistry) :
         // Detach first: the engine stops touching the surface before it is released.
         // Not after the project was closed: its preview is already gone and the
         // address may belong to a newer project.
-        if (detach) nativeSetSurface(entry.project, null, 0, 0)
+        if (detach) {
+            detach(entry)
+        } else if (attached[entry.project] === entry) {
+            attached.remove(entry.project)
+        }
         entry.producer.release()
     }
 

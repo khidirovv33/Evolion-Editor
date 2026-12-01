@@ -267,11 +267,15 @@ bool soloOf(const json& l) {
   return it != l.end() && it->is_boolean() && it->get<bool>();
 }
 
-bool anySolo(const json& layers) {
-  if (!layers.is_array()) return false;
+/// Groups nested deeper than this are not drawn or hit-tested: untrusted
+/// documents must not exhaust the stack or the scratch canvases (16 B/px each).
+constexpr int kMaxGroupNesting = 32;
+
+bool anySolo(const json& layers, int level = 0) {
+  if (!layers.is_array() || level > kMaxGroupNesting) return false;
   for (const json& l : layers) {
     if (soloOf(l)) return true;
-    if (l.contains("layers") && anySolo(l.at("layers"))) return true;
+    if (l.contains("layers") && anySolo(l.at("layers"), level + 1)) return true;
   }
   return false;
 }
@@ -377,6 +381,8 @@ class Frame {
     return true;
   }
 
+  int level_ = 0;  // current group nesting (kMaxGroupNesting)
+
   Canvas& scratch(size_t depth) {
     while (pool_.size() <= depth) pool_.push_back(std::make_unique<Canvas>());
     Canvas& c = *pool_[depth];
@@ -397,6 +403,12 @@ class Frame {
     const Blend blend = blendOf(l);
     const bool solo = inSolo || soloOf(l);
     if (l.value("kind", "") == "group") {
+      if (level_ >= kMaxGroupNesting) return;
+      struct Nest {
+        int& n;
+        explicit Nest(int& v) : n(++v) {}
+        ~Nest() { --n; }
+      } nest(level_);
       static const json kNone = json::array();
       const auto it = l.find("layers");
       const json& children = it != l.end() ? *it : kNone;
@@ -449,7 +461,11 @@ class Frame {
     if (!visible(l, inSolo, r) || r->opacity <= 0) return {};
     const bool solo = inSolo || soloOf(l);
     if (l.value("kind", "") == "group") {
-      return l.contains("layers") ? hitList(l.at("layers"), p, solo) : std::string();
+      if (level_ >= kMaxGroupNesting || !l.contains("layers")) return {};
+      ++level_;
+      std::string id = hitList(l.at("layers"), p, solo);
+      --level_;
+      return id;
     }
     std::vector<Op> ops;
     try {

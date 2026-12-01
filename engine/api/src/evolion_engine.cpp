@@ -227,6 +227,7 @@ EVO_API void evo_project_close(evo_project* project) {
     project->project.save();
     return EVO_OK;
   });
+  evoPreviewProjectClosing(project);
   delete project;
 }
 

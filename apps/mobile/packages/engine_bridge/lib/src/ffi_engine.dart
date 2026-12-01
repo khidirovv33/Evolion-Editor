@@ -462,7 +462,7 @@ class _FfiProject implements EvoProject {
 
   @override
   Uint8List? renderFrame(int t, int width, int height) {
-    if (width <= 0 || height <= 0) {
+    if (width <= 0 || height <= 0 || width > 8192 || height > 8192) {
       throw EngineException(EvoStatus.invalidArgument, 'bad frame size');
     }
     final size = width * height * 4;
@@ -498,8 +498,9 @@ class _FfiProject implements EvoProject {
       onDisposed: _previews.remove,
     );
     if (_handle == nullptr) {
-      // Closed while the texture was being created.
-      await surface.dispose();
+      // Closed while the texture was being created: no detach for a closed
+      // (possibly reused) project address.
+      await surface.disposeForClose();
       return null;
     }
     _previews.add(surface);
@@ -583,7 +584,11 @@ class _FfiProject implements EvoProject {
     // Previews still open: release their textures. The engine ignores the
     // late detach from Kotlin once the project is closed.
     for (final p in _previews.toList()) {
-      unawaited(p.disposeForClose());
+      unawaited(
+        p.disposeForClose().catchError((Object e) {
+          // Engine teardown: the channel may already be gone.
+        }),
+      );
     }
     _previews.clear();
     _b.projectClose(_handle);

@@ -540,3 +540,34 @@ TEST("render: perf, 540x960 frame with 20 shape and text layers") {
   std::printf("    540x960: empty %.2f ms/frame, 20 layers %.2f ms/frame\n", empty, ms);
   CHECK(ms < 1000);
 }
+
+TEST("render: 1000 nested groups neither crash nor exhaust memory (nesting cap)") {
+  json l = layer("S", "solid", transform(16, 16, 0));
+  l["color"] = val({1, 0, 0, 1});
+  l["width"] = 8;
+  l["height"] = 8;
+  json inner = l;
+  for (int i = 0; i < 1000; ++i) {
+    json g = layer("G" + std::to_string(i), "group", transform(0, 0, 0));
+    g["transform"]["opacity"] = val(0.99);  // forces an isolated canvas per level
+    g["layers"] = json::array({inner});
+    inner = g;
+  }
+  const json doc = project(32, 32, {inner});
+  const auto px = render(doc, 32, 32);
+  CHECK(near(at(px, 32, 1, 1), 20, 23, 28, 255));  // background drawn, nothing else
+  CHECK(evo::render::hitTest(doc, 0, 32, 32, 16, 16, fonts()).empty());
+}
+
+TEST("render: truncated or malformed fonts are rejected") {
+  std::ifstream f(EVO_FONT_PATH, std::ios::binary);
+  const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+  FontRegistry reg;
+  CHECK(!reg.add("Inter", 400, false, bytes.data(), 4096));              // tables point past the end
+  CHECK(!reg.add("Inter", 400, false, bytes.data(), 12));                // header only
+  std::vector<uint8_t> bad = bytes;
+  bad[4] = 0xFF;                                                         // numTables overflows the data
+  bad[5] = 0xFF;
+  CHECK(!reg.add("Inter", 400, false, bad.data(), bad.size()));
+  CHECK(reg.add("Inter", 400, false, bytes.data(), bytes.size()));
+}

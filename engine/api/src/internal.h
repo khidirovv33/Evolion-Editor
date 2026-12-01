@@ -23,6 +23,11 @@ using evo::json;
 
 struct evo_preview;  // defined in preview_api.cpp
 
+/// preview_api.cpp: called by evo_project_close before the project is freed,
+/// with no lock held. Unregisters the project from the JNI liveness set while
+/// the preview is still intact, so a late Kotlin callback can't reach it.
+void evoPreviewProjectClosing(evo_project* project);
+
 struct evo_engine {
   fs::path cacheDir, projectsDir;
   evo::render::FontRegistry fonts;  // evo_engine_register_font (ADR-0008)
@@ -47,6 +52,9 @@ struct evo_project {
   std::vector<evo::Layer> evalLayers;
   std::unique_ptr<evo::Evaluator> evaluator;
   int64_t evalRevision = -1;
+
+  /// Set by evo_project_close (under mu): no new preview after this.
+  bool closing = false;
 
   /// Bumped on every document change, including live gesture ops.
   std::atomic<uint64_t> version{0};
@@ -123,6 +131,19 @@ inline char* dupString(const std::string& s) {
 
 inline void setOut(char** out, const std::string& s) {
   if (out) *out = dupString(s);
+}
+
+/// Render settings from untrusted document content (never throws).
+inline evo::render::Settings renderSettingsOf(const json& doc) {
+  evo::render::Settings s;
+  if (doc.is_object()) {
+    const auto it = doc.find("settings");
+    if (it != doc.end() && it->is_object()) {
+      const auto c = it->find("compositing");
+      s.linear = c != it->end() && c->is_string() && c->get<std::string>() == "linear";
+    }
+  }
+  return s;
 }
 
 inline evo_status notImplemented(const char* fn) {

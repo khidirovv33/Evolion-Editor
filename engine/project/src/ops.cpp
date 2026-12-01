@@ -42,6 +42,37 @@ bool idExists(json& project, const std::string& id) {
   return false;
 }
 
+/// Maximum depth of nested groups (PROJECT_MODEL §4.1). The loader and the
+/// renderer ignore anything deeper; layer.add refuses to create it.
+constexpr int kMaxGroupNesting = 32;
+
+/// Group nesting below `layer` (0 for a non-group), counting at most limit+1.
+int subtreeDepth(const json& layer, int limit) {
+  if (!layer.is_object() || layer.value("kind", "") != "group") return 0;
+  if (limit < 0) return 1;
+  int deepest = 0;
+  const auto it = layer.find("layers");
+  if (it != layer.end() && it->is_array()) {
+    for (const json& c : *it) deepest = std::max(deepest, subtreeDepth(c, limit - 1));
+  }
+  return 1 + deepest;
+}
+
+/// Number of groups enclosing the group `groupId` plus one (its own level), or
+/// 0 if not found within the nesting cap.
+int groupLevel(const json& layers, const std::string& groupId, int level) {
+  if (!layers.is_array() || level > kMaxGroupNesting) return 0;
+  for (const json& l : layers) {
+    if (!l.is_object()) continue;
+    if (l.value("id", "") == groupId) return level + 1;
+    const auto it = l.find("layers");
+    if (it != l.end()) {
+      if (const int found = groupLevel(*it, groupId, level + 1)) return found;
+    }
+  }
+  return 0;
+}
+
 json* containerFor(json& project, const json& op) {
   if (op.contains("groupId")) {
     json& g = findLayer(project, op["groupId"].get<std::string>()).layer();
@@ -261,6 +292,15 @@ json applyOp(json& project, const json& op) {
     const auto& t = layer.at("time");
     if (!(t.at("in").get<int64_t>() < t.at("out").get<int64_t>())) throw OpError("in must be < out");
     json* arr = containerFor(project, op);
+    int level = 0;
+    if (op.contains("groupId")) {
+      for (const json& c : project["compositions"]) {
+        level = std::max(level, groupLevel(c["layers"], op["groupId"].get<std::string>(), 0));
+      }
+    }
+    if (level + subtreeDepth(layer, kMaxGroupNesting) > kMaxGroupNesting) {
+      throw OpError("groups may be nested at most " + std::to_string(kMaxGroupNesting) + " deep");
+    }
     const size_t index = std::min<size_t>(op.value("index", size_t(0)), arr->size());
     arr->insert(arr->begin() + std::ptrdiff_t(index), layer);
     return removeOp(id);
