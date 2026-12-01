@@ -368,4 +368,83 @@ void main() {
       expect(RegExp(r'^[0-7][0-9A-HJKMNP-TV-Z]{25}$').hasMatch(v), isTrue);
     }
   });
+
+  testWidgets(
+    'duplicate copies the layer above with new ids; undo removes it',
+    (tester) async {
+      final p = await _pumpEditor(tester);
+      final id = await _addText(tester);
+      final c = _ctl(tester);
+      c.duplicateSelected();
+      await tester.pumpAndSettle();
+      expect(c.rows, hasLength(2));
+      final copy = c.selectedId!;
+      expect(copy, isNot(id));
+      expect(c.rows.first.id, copy, reason: 'copy goes above the original');
+      expect(_layer(p, copy)['name'], _layer(p, id)['name']);
+      c.undo();
+      await tester.pumpAndSettle();
+      expect(c.rows.map((r) => r.id), [id]);
+    },
+  );
+
+  testWidgets('split at the playhead cuts the layer in two; undo restores', (
+    tester,
+  ) async {
+    final p = await _pumpEditor(tester);
+    final id = await _addText(tester);
+    final c = _ctl(tester);
+    final out = c.selected!.outPoint;
+    c.seek(_second);
+    c.splitSelected();
+    await tester.pumpAndSettle();
+    expect(c.rows, hasLength(2));
+    final copy = c.rows.first.id;
+    expect(copy, isNot(id));
+    expect(c.rows.firstWhere((r) => r.id == id).outPoint, _second);
+    expect(c.rows.first.inPoint, _second);
+    expect(c.rows.first.outPoint, out);
+    expect(_layer(p, copy)['id'], copy);
+    c.undo();
+    await tester.pumpAndSettle();
+    expect(c.rows, hasLength(1));
+    expect(c.rows.single.outPoint, out);
+  });
+
+  testWidgets('split outside the layer is refused', (tester) async {
+    await _pumpEditor(tester);
+    await _addText(tester);
+    final c = _ctl(tester);
+    c.seek(0);
+    c.splitSelected();
+    await tester.pumpAndSettle();
+    expect(c.rows, hasLength(1));
+  });
+
+  testWidgets('hide, lock and rename go through layer.update and undo', (
+    tester,
+  ) async {
+    final p = await _pumpEditor(tester);
+    final id = await _addText(tester);
+    final c = _ctl(tester);
+    final name = _layer(p, id)['name'];
+    c.setVisible(id, false);
+    c.setLocked(id, true);
+    c.rename(id, 'Заголовок');
+    await tester.pumpAndSettle();
+    expect(_layer(p, id)['visible'], false);
+    expect(_layer(p, id)['locked'], true);
+    expect(_layer(p, id)['name'], 'Заголовок');
+    c.seek(_second);
+    c.splitSelected();
+    await tester.pumpAndSettle();
+    expect(c.rows, hasLength(1), reason: 'locked layers refuse split');
+    c.undo();
+    c.undo();
+    c.undo();
+    await tester.pumpAndSettle();
+    expect(_layer(p, id)['visible'], true);
+    expect(_layer(p, id)['locked'] ?? false, false);
+    expect(_layer(p, id)['name'], name);
+  });
 }
