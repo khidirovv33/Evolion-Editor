@@ -45,11 +45,15 @@ std::unordered_set<const evo_project*> gAlive;
 #if defined(__ANDROID__)
 int scaledSide(int side, evo_preview_quality q) {
   switch (q) {
+    // AUTO renders at the surface size: the app picks the buffer size, so the
+    // window buffer always matches the SurfaceProducer size (no reliance on
+    // the compositor scaling a smaller buffer, ADR-0008). HALF/QUARTER shrink
+    // the buffer and are unverified on devices.
+    case EVO_QUALITY_AUTO:
     case EVO_QUALITY_FULL:
       return side;
     case EVO_QUALITY_QUARTER:
       return std::max(1, side / 4);
-    case EVO_QUALITY_AUTO:
     case EVO_QUALITY_HALF:
     default:
       return std::max(1, side / 2);

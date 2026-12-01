@@ -238,10 +238,16 @@ class _PreviewViewState extends State<PreviewView> {
     s.show(t);
   }
 
+  /// Preview resolution relative to the screen: the software renderer
+  /// (ADR-0008) draws half the physical pixels per side; the Texture widget
+  /// scales the picture up.
+  static const double _previewScale = 0.5;
+
   /// Buffer size for a composition rectangle [k]× the composition in logical
-  /// pixels: physical pixels, capped at the composition size, same aspect.
+  /// pixels: half the physical pixels, capped at the composition size, same
+  /// aspect.
   (int, int) _bufferSize(double k, double dpr) {
-    final s = math.min(k * dpr, 1.0);
+    final s = math.min(k * dpr * _previewScale, 1.0);
     return (
       math.max(1, (c.width * s).round()),
       math.max(1, (c.height * s).round()),

@@ -72,8 +72,8 @@ void main() {
     // Buffer = the composition rectangle in physical pixels, same aspect,
     // never above the composition size.
     final rect = tester.getSize(_texture);
-    expect(s.width, closeTo(rect.width * 3, 1));
-    expect(s.height, closeTo(rect.height * 3, 1));
+    expect(s.width, closeTo(rect.width * 1.5, 1));
+    expect(s.height, closeTo(rect.height * 1.5, 1));
     expect(s.width, lessThanOrEqualTo(1080));
     expect(s.height / s.width, closeTo(1920 / 1080, 0.01));
     expect(_painter(tester).overlayOnly, isTrue);
@@ -141,7 +141,7 @@ void main() {
     expect(s.resizes, isNotEmpty);
     expect((s.width, s.height), isNot(before));
     final rect = tester.getSize(_texture);
-    expect(s.height, closeTo(rect.height * 3, 1));
+    expect(s.height, closeTo(rect.height * 1.5, 1));
     expect(s.disposed, isFalse);
   });
 
@@ -169,7 +169,7 @@ void main() {
     await tester.tapAt(tester.getTopLeft(_texture) + const Offset(4, 4));
     await tester.pumpAndSettle();
     expect(c.selectedId, isNull);
-    expect(s.hits.last.$1, closeTo(12, 1));
+    expect(s.hits.last.$1, closeTo(6, 1)); // dpr 3 × preview scale 0.5
   });
 
   testWidgets('with a texture only the selected layer gets an outline', (
