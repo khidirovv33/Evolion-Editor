@@ -59,7 +59,7 @@ target_include_directories(evo_project PUBLIC project/include)
 target_link_libraries(evo_project PUBLIC evo_core evo_json)
 target_compile_options(evo_project PRIVATE ${EVO_WARNINGS})
 
-add_library(evo_renderer STATIC renderer/src/render.cpp)
+add_library(evo_renderer STATIC renderer/src/render.cpp renderer/src/geometry.cpp renderer/src/raster.cpp renderer/src/text.cpp renderer/src/stb_impl.cpp)
 target_include_directories(evo_renderer PUBLIC renderer/include PRIVATE third_party)
 target_link_libraries(evo_renderer PUBLIC evo_animation evo_core evo_json)
 target_compile_options(evo_renderer PRIVATE ${EVO_WARNINGS})
